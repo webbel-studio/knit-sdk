@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://knit.webbel.net/docs
+    about: Read guides, component props, and Client API reference.
+  - name: Security Vulnerability
+    url: https://github.com/webbel-studio/knit-sdk/security/advisories/new
+    about: Report a security issue privately.

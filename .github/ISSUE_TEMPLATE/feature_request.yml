@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest an improvement or new capability for Knit SDK
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: Describe the problem you are trying to solve.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the API or behavior you would like to see.
+    validations:
+      required: true

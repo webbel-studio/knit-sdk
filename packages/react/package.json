@@ -1,0 +1,90 @@
+{
+  "name": "@webbel/knit-react",
+  "version": "0.1.0",
+  "description": "React and Next.js SDK, headless primitives, and default UI for Knit.",
+  "license": "MIT",
+  "homepage": "https://knit.webbel.net/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webbel-studio/knit-sdk.git",
+    "directory": "packages/react"
+  },
+  "bugs": {
+    "url": "https://github.com/webbel-studio/knit-sdk/issues"
+  },
+  "keywords": ["knit", "react", "nextjs", "comments", "cms", "headless", "sdk"],
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": ["*.css"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./primitives": {
+      "types": "./dist/primitives/index.d.ts",
+      "default": "./dist/primitives/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./next": {
+      "types": "./dist/next/index.d.ts",
+      "default": "./dist/next/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "prepack": "npm run build",
+    "sync:styles": "node ./scripts/sync-styles.mjs",
+    "typecheck": "tsc --noEmit",
+    "sb": "storybook dev -p 6006",
+    "build:sb": "storybook build",
+    "test:sb": "vitest run --config vitest.storybook.config.ts"
+  },
+  "dependencies": {
+    "@webbel/knit-core": "^0.1.0",
+    "@webbel/knit-editor": "^0.1.0",
+    "clsx": "^2.1.1",
+    "hast-util-to-jsx-runtime": "^2.3.5",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5"
+  },
+  "peerDependencies": {
+    "next": ">=15.0.0",
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^9.1.13",
+    "@storybook/addon-docs": "^9.1.13",
+    "@storybook/addon-vitest": "^9.1.13",
+    "@storybook/react-vite": "^9.1.13",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^5.2.0",
+    "@vitest/browser": "^3.2.7",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "storybook": "^9.1.13",
+    "vite": "^7.3.8"
+  }
+}

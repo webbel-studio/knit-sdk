@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a bug in @webbel/knit-core, @webbel/knit-editor, @webbel/knit-react, or @webbel/knit-cli
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected Package
+      options:
+        - "@webbel/knit-react"
+        - "@webbel/knit-core"
+        - "@webbel/knit-editor"
+        - "@webbel/knit-cli"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package Version
+      placeholder: "e.g. 0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps
+      description: Minimal code snippet or steps to reproduce.
+    validations:
+      required: true

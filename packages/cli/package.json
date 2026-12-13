@@ -1,0 +1,44 @@
+{
+  "name": "@webbel/knit-cli",
+  "version": "0.1.0",
+  "description": "Command-line tool for Knit: sites, spaces, post types and posts, for people and AI agents.",
+  "license": "MIT",
+  "homepage": "https://knit.webbel.net/docs/cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webbel-studio/knit-sdk.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/webbel-studio/knit-sdk/issues"
+  },
+  "keywords": ["knit", "cms", "cli"],
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "bin": {
+    "knit": "dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@webbel/knit-core": "^0.1.0",
+    "yaml": "^2.9.1"
+  }
+}
