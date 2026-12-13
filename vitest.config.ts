@@ -5,7 +5,6 @@ export default defineConfig({
   test: {
     exclude: ["**/node_modules/**", "**/dist/**", "**/*.browser.test.*"],
     maxWorkers: 3,
-    minWorkers: 1,
     testTimeout: 15_000,
   },
 });

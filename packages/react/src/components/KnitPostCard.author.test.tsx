@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 // @vitest-environment happy-dom
 import type { KnitActivePost } from "@webbel/knit-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openPostMenu } from "../testUtils/openPostMenu";
+import { openPostMenu } from "../testing/openPostMenu";
 import { KnitPostCard } from "./KnitPostList";
 
 afterEach(cleanup);

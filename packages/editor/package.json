@@ -1,6 +1,6 @@
 {
   "name": "@webbel/knit-editor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Markdown editor components and headless primitives for Knit.",
   "license": "MIT",
   "homepage": "https://knit.webbel.net/docs",
@@ -59,6 +59,7 @@
   "devDependencies": {
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "@vitest/browser-playwright": "^4.1.12",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   }

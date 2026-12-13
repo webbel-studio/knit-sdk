@@ -4,7 +4,7 @@ import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
 import { SiteAdmin } from "../primitives/SiteAdmin";
-import { openPostMenu } from "../testUtils/openPostMenu";
+import { openPostMenu } from "../testing/openPostMenu";
 import { spaceTypes } from "../testing/postTypes";
 import { KnitPostList } from "./KnitPostList";
 
