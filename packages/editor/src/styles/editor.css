@@ -53,7 +53,8 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]):not([data-knit-theme="light"]):not(.light) .knit-md-editor {
+    :root:not([data-theme="light"]):not([data-knit-theme="light"]):not(.light)
+      .knit-md-editor:not(:is([data-theme="light"], [data-knit-theme="light"], .light) *) {
       --knit-ed-bg: var(--knit-bg, #14171f);
       --knit-ed-bg-subtle: var(--knit-bg-subtle, #1c212c);
       --knit-ed-fg: var(--knit-fg, #e5e7eb);

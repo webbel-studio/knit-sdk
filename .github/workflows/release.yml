@@ -1,9 +1,12 @@
 name: Release
 
+# A push to main releases when package.json holds a version that is not on npm yet.
+# Publishing waits for the approval of the `npm-release` environment, then creates
+# the `vX.Y.Z` tag and the GitHub Release in the same run (a tag pushed with
+# GITHUB_TOKEN would not start another workflow).
 on:
   push:
-    tags:
-      - "v*.*.*"
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -12,15 +15,38 @@ on:
         default: true
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
+  detect:
+    name: Detect unreleased version
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.state.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: state
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: node scripts/release-state.mjs $([ "$DRY_RUN" = "true" ] && echo --dry-run)
+
   publish:
     name: Build, Verify & Publish to npm
+    needs: detect
+    if: inputs.dry_run == true || (needs.detect.outputs.needed == 'true' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     environment:
       name: npm-release
+    concurrency:
+      group: npm-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,31 +59,20 @@ jobs:
       - run: npm run check
       - run: npm run check:pack
 
-      - name: Verify package versions match tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          node -e '
-            const fs = require("node:fs");
-            const expected = process.env.TAG_VERSION;
-            for (const dir of ["packages/core", "packages/editor", "packages/react", "packages/cli"]) {
-              const pkg = JSON.parse(fs.readFileSync(`${dir}/package.json`, "utf8"));
-              if (pkg.version !== expected) {
-                console.error(`${pkg.name} version (${pkg.version}) does not match tag (${expected})`);
-                process.exit(1);
-              }
-            }
-          '
-        env:
-          TAG_VERSION: ${{ github.ref_name }}
-
       # Trusted Publishing (OIDC) needs npm 11.5.1 or later; Node 22 ships npm 10.
       - name: Upgrade npm
         run: npm install -g npm@11
 
+      # Checked again here: the approval may come long after `detect` ran.
+      - name: Verify this commit may release
+        id: state
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: node scripts/release-state.mjs --require-tip $([ "$DRY_RUN" = "true" ] && echo --dry-run)
+
       # Versions already on the registry are skipped, so a run that failed halfway can be re-run.
-      - name: Publish packages (dry-run unless this is a tag release)
-        if: inputs.dry_run == true || startsWith(github.ref, 'refs/tags/v')
+      - name: Publish packages
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run == true }}
@@ -72,8 +87,10 @@ jobs:
             npm publish $MODE --access public --workspace="$dir"
           done
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && inputs.dry_run != true
+      - name: Create tag and GitHub Release
+        if: inputs.dry_run != true && steps.state.outputs.has_release == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" --generate-notes
+          VERSION: ${{ steps.state.outputs.version }}
+          TARGET: ${{ steps.state.outputs.target }}
+        run: gh release create "v$VERSION" --target "$TARGET" --title "v$VERSION" --generate-notes

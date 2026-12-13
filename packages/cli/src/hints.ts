@@ -19,12 +19,12 @@ const NOT_VIA_CLI =
 export const HINTS: Record<string, HintEntry> = {
   // Authentication and scopes
   CLI_NOT_LOGGED_IN: {
-    hint: "No token for this API URL. Run `knit login --no-wait`, or set KNIT_TOKEN.",
+    hint: "No token for this API URL. Run `knit login --no-wait` and ask a person to approve it in the browser. Do not ask the person to create a token by hand.",
     next: ["knit login --no-wait"],
     retryable: false,
   },
   CLI_TOKEN_REQUIRED: {
-    hint: "No token was sent. Run `knit login --no-wait`, or set KNIT_TOKEN.",
+    hint: "No token was sent. Run `knit login --no-wait` and ask a person to approve it in the browser. Do not ask the person to create a token by hand.",
     next: ["knit login --no-wait"],
     retryable: false,
   },
