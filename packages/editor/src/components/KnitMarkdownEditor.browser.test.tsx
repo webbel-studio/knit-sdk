@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { userEvent } from "@vitest/browser/context";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { KnitMarkdownEditor } from "./KnitMarkdownEditor";
 
 afterEach(() => {
