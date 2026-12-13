@@ -63,3 +63,51 @@ describe("KnitProvider client prop", () => {
     expect(secondFetch).not.toHaveBeenCalled();
   });
 });
+
+describe("KnitProvider theme prop", () => {
+  function setup(theme?: "light" | "dark" | "auto") {
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => siteResponse());
+    const client = new KnitClient({ bffBasePath: "/api/knit-demo", fetchImpl });
+    return render(
+      <KnitProvider
+        publishableKey="pk_test"
+        apiUrl="https://api.example.com"
+        client={client}
+        theme={theme}
+      >
+        <div data-testid="child" />
+      </KnitProvider>,
+    );
+  }
+
+  it("sets no attribute by default so the page and system setting decide", () => {
+    const { getByTestId } = setup();
+    expect(getByTestId("child").parentElement?.hasAttribute("data-knit-theme")).toBe(false);
+  });
+
+  it("pins the subtree to light or dark", () => {
+    const light = setup("light");
+    expect(light.getByTestId("child").parentElement?.getAttribute("data-knit-theme")).toBe("light");
+    cleanup();
+    const dark = setup("dark");
+    expect(dark.getByTestId("child").parentElement?.getAttribute("data-knit-theme")).toBe("dark");
+  });
+
+  it("does not remount children when the theme changes", () => {
+    const { getByTestId, rerender } = setup("auto");
+    const before = getByTestId("child");
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => siteResponse());
+    const client = new KnitClient({ bffBasePath: "/api/knit-demo", fetchImpl });
+    rerender(
+      <KnitProvider
+        publishableKey="pk_test"
+        apiUrl="https://api.example.com"
+        client={client}
+        theme="light"
+      >
+        <div data-testid="child" />
+      </KnitProvider>,
+    );
+    expect(getByTestId("child")).toBe(before);
+  });
+});

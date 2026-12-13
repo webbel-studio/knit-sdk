@@ -16,6 +16,7 @@ export {
   type KnitOwnerPanelTab,
   KnitProvider,
   type KnitProviderProps,
+  type KnitTheme,
   useKnitAuth,
   useKnitClient,
   useKnitCustomization,

@@ -37,6 +37,41 @@
     --knit-radius: 10px;
   }
 
+  /* Pins a subtree to light even when the system (or an ancestor) is dark: <KnitProvider theme="light"> */
+  [data-knit-theme="light"] {
+    --knit-bg: #ffffff;
+    --knit-bg-subtle: #f9fafb;
+    --knit-fg: #111827;
+    --knit-muted: #6b7280;
+    --knit-border: #e5e7eb;
+    --knit-accent: #111827;
+    --knit-accent-fg: #ffffff;
+    --knit-link: #2563eb;
+    --knit-danger: #dc2626;
+    --knit-danger-bg: #fef2f2;
+    --knit-danger-border: #fecaca;
+    --knit-info-bg: #eff6ff;
+    --knit-info-border: #bfdbfe;
+    --knit-info-fg: #1d4ed8;
+    --knit-info-badge-bg: #dbeafe;
+    --knit-info-badge-fg: #1e40af;
+    --knit-owner-bg: #dcfce7;
+    --knit-owner-fg: #166534;
+    --knit-locked-bg: #eef2ff;
+    --knit-locked-border: #c7d2fe;
+    --knit-locked-fg: #3730a3;
+    --knit-draft-bg: #fffbeb;
+    --knit-draft-card-bg: #fffdf5;
+    --knit-draft-border: #fcd34d;
+    --knit-draft-fg: #92400e;
+    --knit-badge-collection-bg: #f3f4f6;
+    --knit-badge-collection-fg: #374151;
+    --knit-code-bg: #111827;
+    --knit-code-fg: #f9fafb;
+    --knit-hover-overlay: rgba(17, 24, 39, 0.05);
+    --knit-backdrop: rgba(17, 24, 39, 0.55);
+  }
+
   :root[data-theme="dark"],
   :root[data-knit-theme="dark"],
   :root.dark,

@@ -75,6 +75,9 @@ interface KnitContextValue {
 
 const KnitContext = createContext<KnitContextValue | null>(null);
 
+/** Color scheme of the Knit UI. "auto" follows the site's own markers and the system setting */
+export type KnitTheme = "light" | "dark" | "auto";
+
 export interface KnitProviderProps {
   /** Publishable site key (pk_...) */
   publishableKey: string;
@@ -112,6 +115,12 @@ export interface KnitProviderProps {
    * Recommended `false` for strict-CSP sites that import `@webbel/knit-react/styles.css` manually, and for sites with fully custom CSS.
    */
   injectStyles?: boolean;
+  /**
+   * Pins the color scheme of everything inside the Provider (default: "auto").
+   * "auto" follows `class="dark"` / `data-knit-theme` on the page and the system setting.
+   * Use "light" for a site that has no dark mode, so posts do not turn dark alone when the system is dark.
+   */
+  theme?: KnitTheme;
   /** Nonce added to the auto-injected <style> in strict CSP (style-src 'nonce-...') environments */
   styleNonce?: string;
   children: ReactNode;
@@ -132,6 +141,7 @@ export function KnitProvider({
   messages,
   locale: explicitLocale,
   injectStyles = true,
+  theme = "auto",
   styleNonce,
   children,
 }: KnitProviderProps) {
@@ -247,7 +257,14 @@ export function KnitProvider({
     ],
   );
 
-  return <KnitContext.Provider value={contextValue}>{children}</KnitContext.Provider>;
+  // `display: contents` keeps the wrapper out of the layout. It is always rendered so changing `theme` does not remount the children
+  return (
+    <KnitContext.Provider value={contextValue}>
+      <div data-knit-theme={theme === "auto" ? undefined : theme} style={{ display: "contents" }}>
+        {children}
+      </div>
+    </KnitContext.Provider>
+  );
 }
 
 function useKnitContext(): KnitContextValue {

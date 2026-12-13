@@ -52,4 +52,4 @@ npm run test:sb
 
 ## Releases
 
-Releases follow [Semantic Versioning](https://semver.org/) and are published to npm automatically via GitHub Actions with npm provenance (`--provenance`) when a version tag (`vX.Y.Z`) is pushed by a maintainer.
+Releases follow [Semantic Versioning](https://semver.org/) and are published to npm automatically via GitHub Actions with npm provenance (`--provenance`) when a new version reaches `main` and a maintainer approves the release. The `vX.Y.Z` tag and the GitHub Release are created by the workflow.

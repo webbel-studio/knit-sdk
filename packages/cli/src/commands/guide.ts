@@ -31,7 +31,8 @@ moderation (reports, pending replies, blocks; also needed to set replyPolicy or 
 A token never does more than the person's role allows.
 
 ## Environment variables
-- KNIT_TOKEN: a token to use instead of the saved one. While it is set, \`knit login\` saves a token that is not used
+- KNIT_TOKEN: only for CI and cloud runs where no person can approve a login. A person creates it on the console's Account
+  page. Do not ask for it when \`knit login --no-wait\` works: it is a token to use instead of the saved one. While it is set, \`knit login\` saves a token that is not used
   (the output has \`envTokenSet: true\`); unset it first.
 - KNIT_API_URL: the API to use (tokens are saved per API URL).
 - KNIT_SITE_ID: the site, when there is no \`--site\` and no \`knit.json\`.
