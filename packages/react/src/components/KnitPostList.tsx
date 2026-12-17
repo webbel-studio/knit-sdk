@@ -11,11 +11,12 @@ import {
   type KnitUserProfile,
   normalizeCollection,
 } from "@webbel/knit-core";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, Suspense, lazy, useCallback, useEffect, useState } from "react";
 import {
   useKnitCustomization,
   useKnitLocale,
   useKnitMessages,
+  useKnitOwnerPanel,
   useKnitSession,
   useKnitSite,
   useKnitSpaces,
@@ -34,10 +35,7 @@ import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitGearIcon } from "./KnitGearIcon";
 import { KnitImageLightbox } from "./KnitImageLightbox";
 import { KnitMarkdown } from "./KnitMarkdown";
-import { KnitOwnerPanel } from "./KnitOwnerPanel";
-import { KnitPostEditor } from "./KnitPostEditor";
 import { KnitPoweredBy } from "./KnitPoweredBy";
-import { KnitProfileModal } from "./KnitProfileModal";
 import { KnitSpaceWritePaused } from "./KnitSpaceWritePaused";
 import {
   type KnitEmptyStateProps,
@@ -45,6 +43,19 @@ import {
   type KnitUIComponents,
   useKnitUIComponents,
 } from "./customization";
+
+// The editor, the owner panel and the profile modal appear only after an action (pressing "new post",
+// opening the panel, clicking a profile). Loading them lazily keeps them out of the first load of
+// read-only sites.
+const loadPostEditor = () =>
+  import("./KnitPostEditor").then((mod) => ({ default: mod.KnitPostEditor }));
+const LazyPostEditor = lazy(loadPostEditor);
+const LazyOwnerPanel = lazy(() =>
+  import("./KnitOwnerPanel").then((mod) => ({ default: mod.KnitOwnerPanel })),
+);
+const LazyProfileModal = lazy(() =>
+  import("./KnitProfileModal").then((mod) => ({ default: mod.KnitProfileModal })),
+);
 
 function matchesCollectionPrefix(collection: string, prefix: string): boolean {
   return collection === prefix || collection.startsWith(`${prefix}/`);
@@ -437,8 +448,24 @@ function PostListInner({
     togglePostStatus,
   } = usePostListContext();
   const writesPaused = isKnitSpacePlanLocked(site, getSpace(space));
+  // Who can start a new root post here: site writers, any signed-in reader when the space is `signedIn`-writable,
+  // or a member (audience) when it is `members`-writable (a blocked reader cannot post: the API returns 403 USER_BLOCKED)
+  const writableBy = getSpace(space)?.writableBy;
+  const canCreate =
+    canAuthor ||
+    (isAuthenticated &&
+      !user?.isBlocked &&
+      (writableBy === "signedIn" || (writableBy === "members" && user?.isAudience === true)));
+  // Fetch the default editor ahead of the click so "new post" opens without waiting. Visitors who cannot
+  // post, paused spaces and sites that replace the editor never do. A failed prefetch is not an error: the
+  // click loads it again
+  const prefetchEditor = canCreate && !writesPaused && !user?.isBlocked && !components?.PostEditor;
+  useEffect(() => {
+    if (prefetchEditor) loadPostEditor().catch(() => {});
+  }, [prefetchEditor]);
 
   const { error: adminError } = useSiteAdminContext();
+  const { isOpen: isOwnerPanelOpen } = useKnitOwnerPanel();
 
   const [showComposer, setShowComposer] = useState(false);
   const [editingPost, setEditingPost] = useState<KnitActivePost | null>(null);
@@ -454,11 +481,11 @@ function PostListInner({
   }, []);
 
   useEffect(() => {
-    if (!canAuthor) {
+    if (!canCreate) {
       setShowComposer(false);
       setEditingPost(null);
     }
-  }, [canAuthor]);
+  }, [canCreate]);
 
   // If the reader logs out, switches user or is blocked while editing their post, close the edit form
   useOnSessionChange(() => {
@@ -501,7 +528,7 @@ function PostListInner({
   };
 
   const PostCardComponent = components?.PostCard ?? KnitPostCard;
-  const PostEditorComponent = components?.PostEditor ?? KnitPostEditor;
+  const PostEditorComponent = components?.PostEditor ?? LazyPostEditor;
   const EmptyStateComponent = components?.EmptyState ?? KnitEmptyState;
   const error = postsError ?? adminError;
 
@@ -542,7 +569,7 @@ function PostListInner({
             </div>
 
             <div className="knit-toolbar-actions">
-              {canAuthor && !writesPaused ? (
+              {canCreate && !writesPaused ? (
                 <button
                   type="button"
                   className="knit-btn knit-btn-primary knit-btn-sm"
@@ -643,19 +670,21 @@ function PostListInner({
 
         {writesPaused && canManageSite ? <KnitSpaceWritePaused /> : null}
 
-        {canAuthor && showComposer && !editingPost && !writesPaused ? (
+        {canCreate && showComposer && !editingPost && !writesPaused ? (
           <div className="knit-composer-wrap">
-            <PostEditorComponent
-              space={space}
-              lockedCollection={fixedCollection ?? undefined}
-              collectionPrefix={normalizedPrefix ?? undefined}
-              defaultCollection={selectedCollection ?? normalizedPrefix ?? undefined}
-              availableCollections={collections}
-              availableTags={tags}
-              resolveAutoTags={resolveAutoTags}
-              onSaved={handleSaved}
-              onCancel={() => setShowComposer(false)}
-            />
+            <Suspense fallback={null}>
+              <PostEditorComponent
+                space={space}
+                lockedCollection={fixedCollection ?? undefined}
+                collectionPrefix={normalizedPrefix ?? undefined}
+                defaultCollection={selectedCollection ?? normalizedPrefix ?? undefined}
+                availableCollections={collections}
+                availableTags={tags}
+                resolveAutoTags={resolveAutoTags}
+                onSaved={handleSaved}
+                onCancel={() => setShowComposer(false)}
+              />
+            </Suspense>
           </div>
         ) : null}
 
@@ -665,9 +694,9 @@ function PostListInner({
 
         <PostList.Empty>
           <EmptyStateComponent
-            // `isOwner` of the empty state means "can write posts here" (owner, developer, editor and writer)
-            isOwner={canAuthor}
-            onCreateClick={canAuthor && !writesPaused ? () => setShowComposer(true) : undefined}
+            // `isOwner` of the empty state means "can write posts here" (site writers, or any signed-in reader in a `signedIn`-writable space)
+            isOwner={canCreate}
+            onCreateClick={canCreate && !writesPaused ? () => setShowComposer(true) : undefined}
           />
         </PostList.Empty>
 
@@ -676,18 +705,19 @@ function PostListInner({
             <PostList.Feed>
               {(post) =>
                 editingPost?.id === post.id ? (
-                  <PostEditorComponent
-                    key={post.id}
-                    space={space}
-                    initialPost={post}
-                    lockedCollection={fixedCollection ?? undefined}
-                    collectionPrefix={normalizedPrefix ?? undefined}
-                    availableCollections={collections}
-                    availableTags={tags}
-                    resolveAutoTags={resolveAutoTags}
-                    onSaved={handleSaved}
-                    onCancel={() => setEditingPost(null)}
-                  />
+                  <Suspense key={post.id} fallback={null}>
+                    <PostEditorComponent
+                      space={space}
+                      initialPost={post}
+                      lockedCollection={fixedCollection ?? undefined}
+                      collectionPrefix={normalizedPrefix ?? undefined}
+                      availableCollections={collections}
+                      availableTags={tags}
+                      resolveAutoTags={resolveAutoTags}
+                      onSaved={handleSaved}
+                      onCancel={() => setEditingPost(null)}
+                    />
+                  </Suspense>
                 ) : (
                   <PostCardComponent
                     key={post.id}
@@ -762,17 +792,24 @@ function PostListInner({
         ) : null}
 
         {activeProfile ? (
-          <KnitProfileModal
-            userId={activeProfile.id}
-            initialProfile={activeProfile}
-            onClose={() => setActiveProfile(null)}
-            onProfileUpdated={() => {
-              void reload();
-            }}
-          />
+          <Suspense fallback={null}>
+            <LazyProfileModal
+              userId={activeProfile.id}
+              initialProfile={activeProfile}
+              onClose={() => setActiveProfile(null)}
+              onProfileUpdated={() => {
+                void reload();
+              }}
+            />
+          </Suspense>
         ) : null}
 
-        <KnitOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
+        {/* The owner panel registers itself as the host when it mounts. Do not call useIsOwnerPanelHost here: this component would register first and the panel would never become the host */}
+        {isOwnerPanelOpen ? (
+          <Suspense fallback={null}>
+            <LazyOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
+          </Suspense>
+        ) : null}
       </section>
     </>
   );

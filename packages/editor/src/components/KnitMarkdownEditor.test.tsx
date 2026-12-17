@@ -337,6 +337,39 @@ describe("KnitMarkdownEditor", () => {
     }
   });
 
+  it("cancels the pending hold confirmation when a mousemove past the threshold arrives first", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<Harness initialValue={"# H1\n\nPara 1\n\n> Quote 2"} />);
+      const getBlocks = () =>
+        Array.from(container.querySelectorAll<HTMLElement>("[data-knit-block-index]"));
+      getBlocks().forEach((el, i) => {
+        vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(0, i * 44, 300, 40));
+      });
+
+      const block0 = getBlocks()[0];
+      if (!block0) throw new Error("expected block 0");
+
+      // Press and let the hold timer fire, then deliver a mousemove past the
+      // threshold before the confirmation frame runs. The mousemove handler
+      // cancels the pending frame, so the selection drag continues.
+      fireEvent.mouseDown(block0, { button: 0, clientX: 20, clientY: 16 });
+      act(() => {
+        vi.advanceTimersByTime(280);
+      });
+      fireEvent.mouseMove(window, { clientX: 20, clientY: 60 });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+
+      expect(screen.queryByText(/Moving \d+ block/)).toBeNull();
+      expect(screen.getByText(/2 blocks selected/)).toBeTruthy();
+      fireEvent.mouseUp(window);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reorders multiple selected blocks together after hold-and-drag and keeps selection on Escape cancel", () => {
     vi.useFakeTimers();
     try {

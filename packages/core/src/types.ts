@@ -99,6 +99,11 @@ export interface KnitSessionUser extends KnitUserProfile {
    */
   capabilities?: KnitCapability[];
   isBlocked: boolean;
+  /**
+   * Whether the user is a current member (audience) of this site. Decides whether the UI offers "new post" in a space
+   * writable by members. Optional because an older server omits it (then the UI treats the user as not a member)
+   */
+  isAudience?: boolean;
   termsAcceptedAt: string | null;
 }
 
