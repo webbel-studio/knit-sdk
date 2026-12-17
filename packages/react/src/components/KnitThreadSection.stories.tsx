@@ -71,7 +71,7 @@ export const MemberThreadedComments: Story = {
     }
     if (!reportItem) throw new Error("Report action not found");
     await userEvent.click(reportItem);
-    await expect(canvas.getByRole("dialog", { name: "Report comment" })).toBeVisible();
+    await expect(await canvas.findByRole("dialog", { name: "Report comment" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
     await expect(canvas.queryByRole("dialog", { name: "Report comment" })).toBeNull();
   },

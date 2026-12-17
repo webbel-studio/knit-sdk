@@ -13,9 +13,14 @@ This repository contains the open-source client SDK packages for Knit:
 
 ### Architectural Boundaries
 
+The layers and design rules are explained in [ARCHITECTURE.md](./ARCHITECTURE.md).
+
 - Dependency direction is strictly unidirectional: `@webbel/knit-core` <- `@webbel/knit-react` / `@webbel/knit-cli`.
 - `@webbel/knit-editor` has zero dependencies on `@webbel/knit-core` or `@webbel/knit-react`.
 - Layer 1 (`@webbel/knit-react`, `@webbel/knit-react/primitives`, `@webbel/knit-react/next`) must never import from Layer 2 (`@webbel/knit-react/ui`), including `import type` / `export type`. This is enforced automatically by `packages/react/src/boundary.test.ts`.
+- The default UI (`@webbel/knit-react/ui`) is a shortcut built from `@webbel/knit-react/primitives`. A site must be able to rebuild any default component from the primitives.
+- Reader-facing text is resolved with the priority "prop -> `messages` -> default" (see `packages/react/src/utils/labels.ts`). Do not hard-code text in components.
+- UI that appears only after an action (editors, the owner panel, modals) is loaded lazily with `import()` so that read-only sites do not download it on first load. `packages/react/src/components/KnitLazyLoading.test.ts` guards this.
 - Error messages thrown by `@webbel/knit-core` are developer-facing English. User-facing text in `@webbel/knit-react` is always resolved from error codes via `messages.errorCodes`.
 
 ## Branching & Pull Requests
@@ -52,4 +57,4 @@ npm run test:sb
 
 ## Releases
 
-Releases follow [Semantic Versioning](https://semver.org/) and are published to npm automatically via GitHub Actions with npm provenance (`--provenance`) when a new version reaches `main` and a maintainer approves the release. The `vX.Y.Z` tag and the GitHub Release are created by the workflow.
+Releases follow [Semantic Versioning](https://semver.org/) and are published to npm automatically via GitHub Actions with npm provenance (`--provenance`) when a new version reaches `main`. The `vX.Y.Z` tag and the GitHub Release are created by the workflow.

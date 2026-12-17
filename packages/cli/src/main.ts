@@ -4,6 +4,7 @@ import { audienceCommands } from "./commands/audience";
 import { authCommands } from "./commands/auth";
 import { guideCommand } from "./commands/guide";
 import { moderationCommands } from "./commands/moderation";
+import { ngwordsCommands } from "./commands/ngwords";
 import { postCommands } from "./commands/posts";
 import { siteCommands } from "./commands/sites";
 import { spaceCommands } from "./commands/spaces";
@@ -21,6 +22,7 @@ export const COMMANDS: CommandSpec[] = [
   ...authCommands,
   ...siteCommands,
   ...spaceCommands,
+  ...ngwordsCommands,
   ...typeCommands,
   ...postCommands,
   ...moderationCommands,

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -43,7 +43,11 @@ const POST = {
   updatedAt: "2026-12-01T00:00:00.000Z",
 } as KnitActivePost;
 
-function renderList(user: Record<string, unknown>, writableBy: "admins" | "members") {
+function renderList(
+  user: Record<string, unknown>,
+  writableBy: "admins" | "members" | "signedIn",
+  posts: KnitActivePost[] = [POST],
+) {
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), {
       status: 200,
@@ -74,7 +78,7 @@ function renderList(user: Record<string, unknown>, writableBy: "admins" | "membe
       });
     }
     if (path === "/v1/posts") {
-      return json({ items: [POST], nextCursor: null, hasMore: false });
+      return json({ items: posts, nextCursor: null, hasMore: false });
     }
     return json({ items: [], total: 0, collections: [], tags: [], pendingCount: 0 });
   });
@@ -83,7 +87,7 @@ function renderList(user: Record<string, unknown>, writableBy: "admins" | "membe
     <KnitProvider publishableKey="pk" apiUrl="https://api.example.com" client={client}>
       <KnitPostList
         space="club"
-        initialPosts={{ items: [POST], nextCursor: null, hasMore: false }}
+        initialPosts={{ items: posts, nextCursor: null, hasMore: false }}
       />
     </KnitProvider>,
   );
@@ -107,5 +111,79 @@ describe("KnitPostList by what the signed-in person can do", () => {
     expect(screen.getByRole("menuitem", { name: "Delete" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "+ New post" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Unpublish|Publish|Draft/ })).toBeNull();
+  });
+
+  it("opens the owner panel from the gear (the panel is loaded lazily and must become the host)", async () => {
+    renderList(
+      { id: "o", name: "O", role: "owner", canManageSite: true, capabilities: ["content"] },
+      "admins",
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open site management" }));
+    expect(await screen.findByRole("dialog", { name: "Site management" })).toBeTruthy();
+  });
+
+  it("shows New post to any signed-in reader when the space is writable by signed-in readers", async () => {
+    renderList(
+      { id: "r", name: "Reader", role: null, canManageSite: false, capabilities: [] },
+      "signedIn",
+    );
+    expect(await screen.findByRole("button", { name: "+ New post" })).toBeTruthy();
+  });
+
+  it("gives a blocked reader no New post even when the space is signed-in writable", async () => {
+    renderList(
+      {
+        id: "b",
+        name: "Blocked",
+        role: null,
+        canManageSite: false,
+        capabilities: [],
+        isBlocked: true,
+      },
+      "signedIn",
+    );
+    await screen.findByText("Hello");
+    expect(screen.queryByRole("button", { name: "+ New post" })).toBeNull();
+  });
+
+  it("shows the create button in an empty signed-in writable space to a plain reader", async () => {
+    renderList(
+      { id: "r", name: "Reader", role: null, canManageSite: false, capabilities: [] },
+      "signedIn",
+      [],
+    );
+    expect(await screen.findByRole("button", { name: "Create first post" })).toBeTruthy();
+  });
+
+  it("shows New post to a member (audience) when the space is writable by members", async () => {
+    renderList(
+      {
+        id: "m",
+        name: "Member",
+        role: null,
+        canManageSite: false,
+        capabilities: [],
+        isAudience: true,
+      },
+      "members",
+    );
+    expect(await screen.findByRole("button", { name: "+ New post" })).toBeTruthy();
+  });
+
+  it("gives a blocked member no New post in a members-writable space", async () => {
+    renderList(
+      {
+        id: "m",
+        name: "Member",
+        role: null,
+        canManageSite: false,
+        capabilities: [],
+        isAudience: true,
+        isBlocked: true,
+      },
+      "members",
+    );
+    await screen.findByText("Hello");
+    expect(screen.queryByRole("button", { name: "+ New post" })).toBeNull();
   });
 });

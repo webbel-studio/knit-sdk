@@ -2,10 +2,11 @@
 
 import type { KnitActivePost, KnitAttachment, KnitUserProfile } from "@webbel/knit-core";
 import type { KnitEditorVariant } from "@webbel/knit-editor";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   useKnitCustomization,
   useKnitMessages,
+  useKnitOwnerPanel,
   useKnitSession,
   useKnitSite,
   useKnitSpaces,
@@ -22,12 +23,21 @@ import { type KnitLabel, isHiddenLabel, resolveLabel } from "../utils/labels";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitGearIcon } from "./KnitGearIcon";
 import { KnitImageLightbox } from "./KnitImageLightbox";
-import { KnitOwnerPanel } from "./KnitOwnerPanel";
-import { KnitPostEditor } from "./KnitPostEditor";
 import { KnitPostCard } from "./KnitPostList";
-import { KnitProfileModal } from "./KnitProfileModal";
 import { KnitThreadSection } from "./KnitThreadSection";
 import { type KnitUIComponents, useKnitUIComponents } from "./customization";
+
+// The editor, the owner panel and the profile modal appear only after an action, so they are loaded
+// lazily and stay out of the first load of read-only pages.
+const loadPostEditor = () =>
+  import("./KnitPostEditor").then((mod) => ({ default: mod.KnitPostEditor }));
+const LazyPostEditor = lazy(loadPostEditor);
+const LazyOwnerPanel = lazy(() =>
+  import("./KnitOwnerPanel").then((mod) => ({ default: mod.KnitOwnerPanel })),
+);
+const LazyProfileModal = lazy(() =>
+  import("./KnitProfileModal").then((mod) => ({ default: mod.KnitProfileModal })),
+);
 
 export interface KnitPostDetailProps {
   initialPost: KnitActivePost;
@@ -106,6 +116,12 @@ function PostDetailInner({
         (can("content") || (getSpace(post.space)?.writableBy ?? "admins") !== "admins")));
   // Editing drafts is for site admins only. The API refuses edits to a demoted editor's drafts (deleting is allowed), so show no button
   const canEdit = canModify && !writesPaused && (can("content") || post.status === "published");
+  // Fetch the default editor ahead of the click so "edit" opens without waiting. Read-only visitors and
+  // sites that replace the editor never do. A failed prefetch is not an error: the click loads it again
+  const prefetchEditor = canEdit && !user?.isBlocked && !components?.PostEditor;
+  useEffect(() => {
+    if (prefetchEditor) loadPostEditor().catch(() => {});
+  }, [prefetchEditor]);
   const [isEditing, setIsEditing] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; alt?: string } | null>(null);
   const [activeProfile, setActiveProfile] = useState<KnitUserProfile | null>(null);
@@ -119,8 +135,9 @@ function PostDetailInner({
   const [commentsRefreshKey, setCommentsRefreshKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
+  const { isOpen: isOwnerPanelOpen } = useKnitOwnerPanel();
   const PostCardComponent = components?.PostCard ?? KnitPostCard;
-  const PostEditorComponent = components?.PostEditor ?? KnitPostEditor;
+  const PostEditorComponent = components?.PostEditor ?? LazyPostEditor;
 
   const backToListLabel = resolveLabel<KnitLabel>(backToList, m.postDetail.backToList);
 
@@ -207,21 +224,23 @@ function PostDetailInner({
         <PostDetail.Error className="knit-error" />
 
         {isEditing && canEdit && !user?.isBlocked ? (
-          <PostEditorComponent
-            initialPost={post}
-            onSaved={(saved) => {
-              const { slugChanged } = applySavedPost(saved);
-              setIsEditing(false);
-              setToast(m.postList.toastPostUpdated);
-              if (slugChanged && !onSlugChange && saved.slug) {
-                const nextHref = resolvePostHref(saved.slug, { postBasePath, getPostHref });
-                if (nextHref) {
-                  window.history.replaceState(null, "", nextHref);
+          <Suspense fallback={null}>
+            <PostEditorComponent
+              initialPost={post}
+              onSaved={(saved) => {
+                const { slugChanged } = applySavedPost(saved);
+                setIsEditing(false);
+                setToast(m.postList.toastPostUpdated);
+                if (slugChanged && !onSlugChange && saved.slug) {
+                  const nextHref = resolvePostHref(saved.slug, { postBasePath, getPostHref });
+                  if (nextHref) {
+                    window.history.replaceState(null, "", nextHref);
+                  }
                 }
-              }
-            }}
-            onCancel={() => setIsEditing(false)}
-          />
+              }}
+              onCancel={() => setIsEditing(false)}
+            />
+          </Suspense>
         ) : (
           <PostCardComponent
             post={canManageSite ? post : { ...post, adminLabels: undefined }}
@@ -263,21 +282,28 @@ function PostDetailInner({
         ) : null}
 
         {activeProfile ? (
-          <KnitProfileModal
-            userId={activeProfile.id}
-            initialProfile={activeProfile}
-            onClose={() => setActiveProfile(null)}
-            onProfileUpdated={(updated) => {
-              syncAuthorProfile(updated);
-              setCommentsRefreshKey((k) => k + 1);
-            }}
-            onAccountDeleted={() => {
-              setCommentsRefreshKey((k) => k + 1);
-            }}
-          />
+          <Suspense fallback={null}>
+            <LazyProfileModal
+              userId={activeProfile.id}
+              initialProfile={activeProfile}
+              onClose={() => setActiveProfile(null)}
+              onProfileUpdated={(updated) => {
+                syncAuthorProfile(updated);
+                setCommentsRefreshKey((k) => k + 1);
+              }}
+              onAccountDeleted={() => {
+                setCommentsRefreshKey((k) => k + 1);
+              }}
+            />
+          </Suspense>
         ) : null}
 
-        <KnitOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
+        {/* The owner panel registers itself as the host when it mounts. Do not call useIsOwnerPanelHost here: this component would register first and the panel would never become the host */}
+        {isOwnerPanelOpen ? (
+          <Suspense fallback={null}>
+            <LazyOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
+          </Suspense>
+        ) : null}
       </div>
     </>
   );
