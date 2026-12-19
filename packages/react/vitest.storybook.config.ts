@@ -19,7 +19,17 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright(),
+      // In cloud environments without the default Playwright browser, point KNIT_E2E_CHROMIUM_PATH at a Chromium binary. Unset keeps the default.
+      provider: playwright(
+        process.env.KNIT_E2E_CHROMIUM_PATH
+          ? {
+              launchOptions: {
+                executablePath: process.env.KNIT_E2E_CHROMIUM_PATH,
+                args: ["--no-sandbox"],
+              },
+            }
+          : undefined,
+      ),
       instances: [{ browser: "chromium" }],
     },
     setupFiles: [path.join(dirname, ".storybook/vitest.setup.ts")],

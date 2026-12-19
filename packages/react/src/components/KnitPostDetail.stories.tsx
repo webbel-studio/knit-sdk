@@ -37,7 +37,7 @@ export const OwnerWithComments: Story = {
       canvas.getAllByRole("button", { name: "More actions" })[0] as HTMLElement,
     );
     await userEvent.click(canvas.getByRole("menuitem", { name: "Edit" }));
-    await expect(canvas.getByText("Edit post")).toBeVisible();
+    await expect(await canvas.findByText("Edit post")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
     await expect(canvas.queryByText("Edit post")).toBeNull();
 
@@ -80,6 +80,6 @@ export const GuestWithLightboxAndProfile: Story = {
     const firstAuthorButton = authorButtons[0];
     if (!firstAuthorButton) throw new Error("Author button not found");
     await userEvent.click(firstAuthorButton);
-    await expect(canvas.getByRole("dialog", { name: "User profile" })).toBeVisible();
+    await expect(await canvas.findByRole("dialog", { name: "User profile" })).toBeVisible();
   },
 };

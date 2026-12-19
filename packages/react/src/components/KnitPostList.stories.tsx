@@ -51,7 +51,7 @@ export const OwnerView: Story = {
 
     // Open and close the new post form
     await userEvent.click(canvas.getByRole("button", { name: "+ New post" }));
-    await expect(canvas.getByPlaceholderText("Title (optional)")).toBeVisible();
+    await expect(await canvas.findByPlaceholderText("Title (optional)")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
     await expect(canvas.queryByPlaceholderText("Title (optional)")).toBeNull();
 
@@ -207,6 +207,6 @@ export const EmptyOwner: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Create first post" }));
-    await expect(canvas.getByPlaceholderText("Title (optional)")).toBeVisible();
+    await expect(await canvas.findByPlaceholderText("Title (optional)")).toBeVisible();
   },
 };

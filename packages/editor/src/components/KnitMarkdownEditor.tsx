@@ -192,7 +192,9 @@ export function KnitMarkdownEditor({
   const blocksContainerRef = useRef<HTMLDivElement | null>(null);
   const pointerInsideRef = useRef(false);
   const pointerDragActiveRef = useRef(false);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdTimerRef = useRef<
+    { kind: "timeout"; id: ReturnType<typeof setTimeout> } | { kind: "raf"; id: number } | null
+  >(null);
   const holdOriginRef = useRef<{
     x: number;
     y: number;
@@ -262,8 +264,13 @@ export function KnitMarkdownEditor({
   draggingBlockRangeRef.current = editor.draggingBlockRange;
 
   const clearHoldTimer = useCallback(() => {
-    if (holdTimerRef.current !== null) {
-      clearTimeout(holdTimerRef.current);
+    const pending = holdTimerRef.current;
+    if (pending !== null) {
+      if (pending.kind === "timeout") {
+        clearTimeout(pending.id);
+      } else {
+        cancelAnimationFrame(pending.id);
+      }
       holdTimerRef.current = null;
     }
   }, []);
@@ -360,22 +367,35 @@ export function KnitMarkdownEditor({
         startedSelectionDrag: !insideSelection,
       };
 
-      holdTimerRef.current = setTimeout(() => {
-        holdTimerRef.current = null;
-        const origin = holdOriginRef.current;
-        if (!origin) return;
-        holdOriginRef.current = null;
-        pointerDragActiveRef.current = false;
-        editor.endBlockPointerDrag();
+      holdTimerRef.current = {
+        kind: "timeout",
+        id: setTimeout(() => {
+          // Defer entering reorder mode by one frame so that a mousemove
+          // delivered in the meantime can still cancel it via clearHoldTimer().
+          // This only mitigates the race: a mousemove delayed by more than one
+          // frame still loses to the hold timer.
+          holdTimerRef.current = {
+            kind: "raf",
+            id: requestAnimationFrame(() => {
+              holdTimerRef.current = null;
+              const origin = holdOriginRef.current;
+              if (!origin) return;
+              holdOriginRef.current = null;
 
-        const sel = selectedBlockRangeRef.current;
-        const range =
-          sel !== null && origin.index >= sel.start && origin.index <= sel.end
-            ? sel
-            : { start: origin.index, end: origin.index };
-        suppressNextClickRef.current = true;
-        editor.startBlockReorder(range);
-      }, HOLD_REORDER_DELAY_MS);
+              pointerDragActiveRef.current = false;
+              editor.endBlockPointerDrag();
+
+              const sel = selectedBlockRangeRef.current;
+              const range =
+                sel !== null && origin.index >= sel.start && origin.index <= sel.end
+                  ? sel
+                  : { start: origin.index, end: origin.index };
+              suppressNextClickRef.current = true;
+              editor.startBlockReorder(range);
+            }),
+          };
+        }, HOLD_REORDER_DELAY_MS),
+      };
     },
     [
       disabled,

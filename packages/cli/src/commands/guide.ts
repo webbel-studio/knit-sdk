@@ -25,7 +25,7 @@ Without a terminal, \`knit login\` behaves as \`knit login --no-wait\` (\`--wait
 - \`knit link <siteId>\` writes \`knit.json\` in the working directory. Otherwise pass \`--site <siteId>\` or set KNIT_SITE_ID.
 
 ## Scopes (what a token may do; a person chooses them when approving)
-site:read, site:config (allowed origins, creating sites) · schema:write (spaces, post types) ·
+site:read, site:config (allowed origins, creating sites) · schema:write (spaces, post types, NG words: \`knit ngwords\`) ·
 content:read · content:write (drafts, edits, replies) · content:publish (publish, unpublish, delete) ·
 moderation (reports, pending replies, blocks; also needed to set replyPolicy or adminLabels) · audience (members).
 A token never does more than the person's role allows.

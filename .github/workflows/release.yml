@@ -1,7 +1,7 @@
 name: Release
 
 # A push to main releases when package.json holds a version that is not on npm yet.
-# Publishing waits for the approval of the `npm-release` environment, then creates
+# It publishes from the `npm-release` environment, then creates
 # the `vX.Y.Z` tag and the GitHub Release in the same run (a tag pushed with
 # GITHUB_TOKEN would not start another workflow).
 on:
@@ -63,7 +63,7 @@ jobs:
       - name: Upgrade npm
         run: npm install -g npm@11
 
-      # Checked again here: the approval may come long after `detect` ran.
+      # Checked again here: main or npm may have moved since `detect` ran.
       - name: Verify this commit may release
         id: state
         env:

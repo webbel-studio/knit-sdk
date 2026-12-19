@@ -13,6 +13,8 @@ export {
 export {
   KnitThreadComposer as ThreadComposer,
   type KnitThreadComposerProps as ThreadComposerProps,
+} from "../components/KnitThreadComposer";
+export {
   KnitThreadItem as ThreadItem,
   KnitThreadSection as ThreadSection,
   type KnitThreadSectionProps as ThreadSectionProps,

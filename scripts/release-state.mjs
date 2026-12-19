@@ -72,10 +72,10 @@ if (!dryRun && done.length > 0 && pending.length > 0) {
   }
 }
 
-// An old run approved late must not publish a source that main has moved past.
+// An old run (re-run or approved late) must not publish a source that main has moved past.
 if (!dryRun && flags.has("--require-tip") && done.length === 0) {
   const tip = run("git", ["ls-remote", "origin", "refs/heads/main"]).split(/\s/)[0];
-  if (tip !== sha) fail(`${sha} is no longer the tip of main (${tip}). Approve the newer run.`);
+  if (tip !== sha) fail(`${sha} is no longer the tip of main (${tip}). Use the newer run.`);
 }
 
 const target = done[0]?.info.gitHead ?? (done.length === 0 ? sha : "");
