@@ -14,6 +14,7 @@ import {
   useKnitSession,
   useKnitSite,
   useKnitSpaces,
+  useOptionalKnitSubscriptionsCache,
 } from "../context/KnitProvider";
 import { resolveKnitErrorMessage } from "../utils/errors";
 import { isKnitSpacePlanLocked } from "./useKnitPlanFeatures";
@@ -82,6 +83,7 @@ export function useKnitThread({
   const { user, canManageSite } = useKnitSession();
   const site = useKnitSite();
   const { getSpace } = useKnitSpaces();
+  const subscriptionsCache = useOptionalKnitSubscriptionsCache();
   const planLocked = isKnitSpacePlanLocked(site, getSpace(post.space));
   // Until the space settings are fetched, use 1 level as before (props is used only as an upper bound, so no reply button appears at a depth the server rejects)
   const spaceMaxDepth = getSpace(post.space)?.maxReplyDepth;
@@ -181,8 +183,9 @@ export function useKnitThread({
         attachments: payload.attachments,
       });
       await notifyAndReload();
+      void subscriptionsCache?.refreshIfLoaded();
     },
-    [client, post.id, post.space, notifyAndReload],
+    [client, post.id, post.space, notifyAndReload, subscriptionsCache],
   );
 
   const updateReply = useCallback(

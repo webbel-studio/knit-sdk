@@ -18,6 +18,7 @@ import {
 import { KnitActionMenu } from "./KnitActionMenu";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitImageLightbox } from "./KnitImageLightbox";
+import { KnitLazyBoundary } from "./KnitLazyBoundary";
 import { KnitMarkdown } from "./KnitMarkdown";
 import { KnitPoweredBy } from "./KnitPoweredBy";
 import { KnitSpaceWritePaused } from "./KnitSpaceWritePaused";
@@ -486,28 +487,32 @@ function ThreadSectionInner({
         ) : null}
 
         {activeProfile ? (
-          <Suspense fallback={null}>
-            <LazyProfileModal
-              userId={activeProfile.id}
-              initialProfile={activeProfile}
-              onClose={() => setActiveProfile(null)}
-              onProfileUpdated={() => {
-                void reload();
-              }}
-            />
-          </Suspense>
+          <KnitLazyBoundary variant="modal" onClose={() => setActiveProfile(null)}>
+            <Suspense fallback={null}>
+              <LazyProfileModal
+                userId={activeProfile.id}
+                initialProfile={activeProfile}
+                onClose={() => setActiveProfile(null)}
+                onProfileUpdated={() => {
+                  void reload();
+                }}
+              />
+            </Suspense>
+          </KnitLazyBoundary>
         ) : null}
 
         {reportingComment ? (
-          <Suspense fallback={null}>
-            <LazyReportModal
-              comment={reportingComment}
-              onClose={() => setReportingComment(null)}
-              onReported={() => {
-                showToast(m.comments.toastReported);
-              }}
-            />
-          </Suspense>
+          <KnitLazyBoundary variant="modal" onClose={() => setReportingComment(null)}>
+            <Suspense fallback={null}>
+              <LazyReportModal
+                comment={reportingComment}
+                onClose={() => setReportingComment(null)}
+                onReported={() => {
+                  showToast(m.comments.toastReported);
+                }}
+              />
+            </Suspense>
+          </KnitLazyBoundary>
         ) : null}
       </section>
     </>

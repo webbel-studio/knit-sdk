@@ -15,7 +15,6 @@ import {
   useContext,
   useState,
 } from "react";
-import { useKnitSite } from "../context/KnitProvider";
 import {
   type UseKnitNotificationPreferencesResult,
   useKnitNotificationPreferences,
@@ -29,9 +28,6 @@ export interface NotificationSettingsContextValue extends UseKnitNotificationPre
   /** Kinds and channels that can be changed on this site (only those in the settings the server returned) */
   kinds: KnitNotificationKind[];
   channels: KnitNotificationChannel[];
-  /** Site mute is available (the site offers a notification list) */
-  canMute: boolean;
-  isMuted: boolean;
 }
 
 const SettingsContext = createContext<NotificationSettingsContextValue | null>(null);
@@ -49,37 +45,15 @@ export function useNotificationSettingsContext(): NotificationSettingsContextVal
 /** State of the preferences. Empty when signed out */
 function SettingsRoot({ children }: { children: ReactNode }) {
   const state = useKnitNotificationPreferences();
-  const site = useKnitSite();
   const [scope, setScope] = useState<NotificationSettingsScope>("site");
   const items = state.preferences?.items ?? [];
   const kinds = KNIT_NOTIFICATION_KINDS.filter((k) => items.some((p) => p.kind === k));
   const channels = KNIT_NOTIFICATION_CHANNELS.filter((c) => items.some((p) => p.channel === c));
-  const canMute = site?.notifications?.inApp !== false;
-  const muted = state.preferences?.muted;
-  const isMuted = canMute && Boolean(muted?.inApp && muted.email);
 
   return (
-    <SettingsContext.Provider
-      value={{ ...state, scope, setScope, kinds, channels, canMute, isMuted }}
-    >
+    <SettingsContext.Provider value={{ ...state, scope, setScope, kinds, channels }}>
       {children}
     </SettingsContext.Provider>
-  );
-}
-
-/** Checkbox for muting this site. Not shown on sites where mute is unavailable */
-function SettingsMuteToggle(
-  props: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "checked" | "onChange">,
-) {
-  const { canMute, isMuted, preferences, setSiteMuted } = useNotificationSettingsContext();
-  if (!canMute || !preferences) return null;
-  return (
-    <input
-      {...props}
-      type="checkbox"
-      checked={isMuted}
-      onChange={(e) => void setSiteMuted(e.target.checked)}
-    />
   );
 }
 
@@ -110,7 +84,7 @@ function SettingsToggle({
   kind: KnitNotificationKind;
   channel: KnitNotificationChannel;
 }) {
-  const { preferences, scope, isMuted, setPreference } = useNotificationSettingsContext();
+  const { preferences, scope, setPreference } = useNotificationSettingsContext();
   const pref = preferences?.items.find((p) => p.kind === kind && p.channel === channel);
   if (!pref) return null;
   return (
@@ -118,7 +92,7 @@ function SettingsToggle({
       {...rest}
       type="checkbox"
       checked={scope === "site" ? pref.effective : (pref.global ?? pref.default)}
-      disabled={disabled ?? (isMuted && scope === "site")}
+      disabled={disabled}
       onChange={(e) => void setPreference(kind, channel, e.target.checked, scope)}
     />
   );
@@ -127,7 +101,15 @@ function SettingsToggle({
 /** Button shown in the `site` scope when this site has overrides, to go back to the all-sites settings */
 function SettingsResetSite({ onClick, ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
   const { preferences, scope, clearSiteOverrides } = useNotificationSettingsContext();
-  if (scope !== "site" || !preferences?.items.some((p) => p.site !== null)) return null;
+  const hasNotificationOverrides = Boolean(preferences?.items.some((p) => p.site !== null));
+  const subs = preferences?.subscriptions;
+  const hasSubscriptionOverrides = Boolean(
+    subs &&
+      (subs.autoSubscribeOwnPost.site !== null ||
+        subs.emailEnabled.site !== null ||
+        subs.pushEnabled.site !== null),
+  );
+  if (scope !== "site" || (!hasNotificationOverrides && !hasSubscriptionOverrides)) return null;
   return (
     <button
       type="button"
@@ -157,7 +139,6 @@ function SettingsError({ className }: { className?: string }) {
 
 export const NotificationSettings = {
   Root: SettingsRoot,
-  MuteToggle: SettingsMuteToggle,
   ScopeSelect: SettingsScopeSelect,
   Toggle: SettingsToggle,
   ResetSite: SettingsResetSite,

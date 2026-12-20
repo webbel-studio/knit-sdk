@@ -2,7 +2,10 @@ export * from "./headless";
 export {
   DEFAULT_KNIT_EDITOR_MESSAGES,
   mergeEditorMessages,
+  resolveEditorMessages,
   type KnitEditorMessages,
+  type KnitEditorMessagesInput,
+  type KnitEditorMessagesLayer,
   type KnitEditorMessagesOverride,
   type KnitEditorSlashCommandMessage,
 } from "./messages";

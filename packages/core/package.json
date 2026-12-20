@@ -1,6 +1,6 @@
 {
   "name": "@webbel/knit-core",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Core TypeScript client, types, and state management for Knit.",
   "license": "MIT",
   "homepage": "https://knit.webbel.net/docs",

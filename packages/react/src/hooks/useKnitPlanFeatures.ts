@@ -12,10 +12,14 @@ export interface KnitPlanFeatures {
   nonPublicSpaces: boolean;
   /** Whether the in-site notification list (the bell) is available */
   inAppNotifications: boolean;
+  /** Whether reader subscriptions and Web Push are available */
+  subscriptions: boolean;
+  /** Whether approval-based reply moderation is available */
+  approvalReplyPolicy: boolean;
 }
 
 /**
- * Features the site's plan allows. Decided only from the flags the server returns (`site.spaces`, `site.notifications`).
+ * Features the site's plan allows. Decided only from the flags the server returns (`site.spaces`, `site.notifications`, `site.subscriptions`).
  * Before the site is loaded, and for older servers (no flag), features count as available (no lock is shown)
  */
 export function useKnitPlanFeatures(): KnitPlanFeatures {
@@ -23,6 +27,9 @@ export function useKnitPlanFeatures(): KnitPlanFeatures {
   return {
     nonPublicSpaces: site?.spaces?.nonPublic !== false,
     inAppNotifications: site?.notifications?.inApp !== false,
+    subscriptions: site?.subscriptions?.enabled !== false,
+    approvalReplyPolicy:
+      site?.approvalReplyPolicy !== false && site?.notifications?.inApp !== false,
   };
 }
 

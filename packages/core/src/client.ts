@@ -40,6 +40,8 @@ import {
   type KnitPostTypeKey,
   type KnitPresignMediaInput,
   type KnitPresignMediaResponse,
+  type KnitPutSubscriptionInput,
+  type KnitRegisterPushSubscriptionInput,
   type KnitRejectReplyInput,
   type KnitRejectReplyResponse,
   type KnitResolveReportInput,
@@ -51,6 +53,9 @@ import {
   type KnitSpaceRootPost,
   type KnitSpaceRootTypeKey,
   type KnitSpacesResponse,
+  type KnitSubscribersResponse,
+  type KnitSubscription,
+  type KnitSubscriptionTargetType,
   type KnitUpdateNotificationPreferenceInput,
   type KnitUpdatePostInput,
   type KnitUpdateProfileInput,
@@ -509,9 +514,13 @@ export class KnitClient {
     postId: string,
     input: KnitUpdatePostInput<K>,
   ): Promise<{ post: KnitActivePost }> {
+    const body =
+      input.status === "published" && input.pageUrl === undefined
+        ? { ...input, pageUrl: currentPageUrl() }
+        : input;
     return this.request<{ post: KnitActivePost }>(`/v1/posts/${encodeURIComponent(postId)}`, {
       method: "PATCH",
-      body: JSON.stringify(input),
+      body: JSON.stringify(body),
     });
   }
 
@@ -755,6 +764,59 @@ export class KnitClient {
     return this.request<KnitNotificationPreferencesResponse>("/v1/notifications/preferences", {
       method: "PUT",
       body: JSON.stringify(input),
+    });
+  }
+
+  // --- Subscriptions & Web Push ---
+
+  listSubscriptions(): Promise<{
+    items: KnitSubscription[];
+    defaults?: { emailEnabled: boolean; pushEnabled: boolean };
+  }> {
+    return this.request<{
+      items: KnitSubscription[];
+      defaults?: { emailEnabled: boolean; pushEnabled: boolean };
+    }>("/v1/subscriptions", {
+      method: "GET",
+    });
+  }
+
+  putSubscription(input: KnitPutSubscriptionInput): Promise<{ subscription: KnitSubscription }> {
+    return this.request<{ subscription: KnitSubscription }>("/v1/subscriptions", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteSubscription(id: string): Promise<{ ok: boolean; id: string }> {
+    return this.request<{ ok: boolean; id: string }>(
+      `/v1/subscriptions/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  listAdminSubscribers(
+    targetType: KnitSubscriptionTargetType,
+    targetId?: string,
+  ): Promise<KnitSubscribersResponse> {
+    const search = new URLSearchParams({ targetType });
+    if (targetId) search.set("targetId", targetId);
+    return this.request<KnitSubscribersResponse>(`/v1/admin/subscribers?${search.toString()}`, {
+      method: "GET",
+    });
+  }
+
+  registerPushSubscription(input: KnitRegisterPushSubscriptionInput): Promise<{ ok: boolean }> {
+    return this.request<{ ok: boolean }>("/v1/push-subscriptions", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  deletePushSubscription(endpoint: string): Promise<{ ok: boolean }> {
+    return this.request<{ ok: boolean }>("/v1/push-subscriptions", {
+      method: "DELETE",
+      body: JSON.stringify({ endpoint }),
     });
   }
 }

@@ -27,6 +27,7 @@ import { Auth } from "../primitives/Auth";
 import { OwnerPanel } from "../primitives/OwnerPanel";
 import { PostList, usePostListContext } from "../primitives/PostList";
 import { SiteAdmin, useSiteAdminContext } from "../primitives/SiteAdmin";
+import { SubscriptionButton } from "../primitives/SubscriptionButton";
 import { cn } from "../utils/cn";
 import { formatDate, getInitials, resolvePostHref } from "../utils/format";
 import { type KnitLabel, isHiddenLabel, resolveButtonLabel, resolveLabel } from "../utils/labels";
@@ -34,6 +35,7 @@ import { KnitActionMenu } from "./KnitActionMenu";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitGearIcon } from "./KnitGearIcon";
 import { KnitImageLightbox } from "./KnitImageLightbox";
+import { KnitLazyBoundary } from "./KnitLazyBoundary";
 import { KnitMarkdown } from "./KnitMarkdown";
 import { KnitPoweredBy } from "./KnitPoweredBy";
 import { KnitSpaceWritePaused } from "./KnitSpaceWritePaused";
@@ -356,6 +358,8 @@ export interface KnitPostListProps {
   /** Makes the comment count a link to the comments on the post page (default: false). Needs `showCommentCount` */
   linkCommentCount?: boolean;
   pageSize?: number;
+  /** Show the subscribe button in the toolbar (default: true) */
+  showSubscribe?: boolean;
   /** Overrides parts of this list (`PostCard`, `EmptyState`, `PostEditor`). Takes precedence over `UIProvider`. */
   components?: Pick<KnitUIComponents, "PostCard" | "EmptyState" | "PostEditor">;
   className?: string;
@@ -383,6 +387,7 @@ function PostListInner({
   postBasePath,
   getPostHref,
   showToolbar,
+  showSubscribe,
   showReadMore,
   showCommentCount,
   linkCommentCount,
@@ -397,6 +402,7 @@ function PostListInner({
   postBasePath?: string;
   getPostHref?: (slug: string) => string;
   showToolbar: boolean;
+  showSubscribe: boolean;
   showReadMore: boolean;
   showCommentCount: boolean;
   linkCommentCount: boolean;
@@ -408,7 +414,7 @@ function PostListInner({
   // Who can write posts here (owner, developer, editor, writer) and who can touch other people's posts
   const canAuthor = can("content");
   const canEditOthers = can("content-others");
-  const { getSpace } = useKnitSpaces();
+  const { spaces, getSpace } = useKnitSpaces();
   // The plan has paused writes to this post's space: creating and updating are refused (403 PLAN_LIMIT_SPACES), deleting is not
   const isWritePaused = (p: { space: string }) => isKnitSpacePlanLocked(site, getSpace(p.space));
   // A non-admin writer (the author in a space writable by non-admins) can edit and delete their own posts
@@ -465,7 +471,7 @@ function PostListInner({
   }, [prefetchEditor]);
 
   const { error: adminError } = useSiteAdminContext();
-  const { isOpen: isOwnerPanelOpen } = useKnitOwnerPanel();
+  const { isOpen: isOwnerPanelOpen, close: closeOwnerPanel } = useKnitOwnerPanel();
 
   const [showComposer, setShowComposer] = useState(false);
   const [editingPost, setEditingPost] = useState<KnitActivePost | null>(null);
@@ -569,6 +575,26 @@ function PostListInner({
             </div>
 
             <div className="knit-toolbar-actions">
+              {showSubscribe
+                ? (() => {
+                    // Wait until spaces load when a space is specified so it does not briefly fall back to site subscription.
+                    if (space && spaces === null) return null;
+                    const activeSpace = space ? getSpace(space) : null;
+                    if (activeSpace?.id) {
+                      return (
+                        <SubscriptionButton
+                          targetType="space"
+                          targetId={activeSpace.id}
+                          spaceKey={activeSpace.key}
+                        />
+                      );
+                    }
+                    if (!space && site?.id) {
+                      return <SubscriptionButton targetType="site" targetId={site.id} />;
+                    }
+                    return null;
+                  })()
+                : null}
               {canCreate && !writesPaused ? (
                 <button
                   type="button"
@@ -672,19 +698,21 @@ function PostListInner({
 
         {canCreate && showComposer && !editingPost && !writesPaused ? (
           <div className="knit-composer-wrap">
-            <Suspense fallback={null}>
-              <PostEditorComponent
-                space={space}
-                lockedCollection={fixedCollection ?? undefined}
-                collectionPrefix={normalizedPrefix ?? undefined}
-                defaultCollection={selectedCollection ?? normalizedPrefix ?? undefined}
-                availableCollections={collections}
-                availableTags={tags}
-                resolveAutoTags={resolveAutoTags}
-                onSaved={handleSaved}
-                onCancel={() => setShowComposer(false)}
-              />
-            </Suspense>
+            <KnitLazyBoundary onClose={() => setShowComposer(false)}>
+              <Suspense fallback={null}>
+                <PostEditorComponent
+                  space={space}
+                  lockedCollection={fixedCollection ?? undefined}
+                  collectionPrefix={normalizedPrefix ?? undefined}
+                  defaultCollection={selectedCollection ?? normalizedPrefix ?? undefined}
+                  availableCollections={collections}
+                  availableTags={tags}
+                  resolveAutoTags={resolveAutoTags}
+                  onSaved={handleSaved}
+                  onCancel={() => setShowComposer(false)}
+                />
+              </Suspense>
+            </KnitLazyBoundary>
           </div>
         ) : null}
 
@@ -705,19 +733,21 @@ function PostListInner({
             <PostList.Feed>
               {(post) =>
                 editingPost?.id === post.id ? (
-                  <Suspense key={post.id} fallback={null}>
-                    <PostEditorComponent
-                      space={space}
-                      initialPost={post}
-                      lockedCollection={fixedCollection ?? undefined}
-                      collectionPrefix={normalizedPrefix ?? undefined}
-                      availableCollections={collections}
-                      availableTags={tags}
-                      resolveAutoTags={resolveAutoTags}
-                      onSaved={handleSaved}
-                      onCancel={() => setEditingPost(null)}
-                    />
-                  </Suspense>
+                  <KnitLazyBoundary key={post.id} onClose={() => setEditingPost(null)}>
+                    <Suspense fallback={null}>
+                      <PostEditorComponent
+                        space={space}
+                        initialPost={post}
+                        lockedCollection={fixedCollection ?? undefined}
+                        collectionPrefix={normalizedPrefix ?? undefined}
+                        availableCollections={collections}
+                        availableTags={tags}
+                        resolveAutoTags={resolveAutoTags}
+                        onSaved={handleSaved}
+                        onCancel={() => setEditingPost(null)}
+                      />
+                    </Suspense>
+                  </KnitLazyBoundary>
                 ) : (
                   <PostCardComponent
                     key={post.id}
@@ -792,23 +822,27 @@ function PostListInner({
         ) : null}
 
         {activeProfile ? (
-          <Suspense fallback={null}>
-            <LazyProfileModal
-              userId={activeProfile.id}
-              initialProfile={activeProfile}
-              onClose={() => setActiveProfile(null)}
-              onProfileUpdated={() => {
-                void reload();
-              }}
-            />
-          </Suspense>
+          <KnitLazyBoundary variant="modal" onClose={() => setActiveProfile(null)}>
+            <Suspense fallback={null}>
+              <LazyProfileModal
+                userId={activeProfile.id}
+                initialProfile={activeProfile}
+                onClose={() => setActiveProfile(null)}
+                onProfileUpdated={() => {
+                  void reload();
+                }}
+              />
+            </Suspense>
+          </KnitLazyBoundary>
         ) : null}
 
         {/* The owner panel registers itself as the host when it mounts. Do not call useIsOwnerPanelHost here: this component would register first and the panel would never become the host */}
         {isOwnerPanelOpen ? (
-          <Suspense fallback={null}>
-            <LazyOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
-          </Suspense>
+          <KnitLazyBoundary variant="modal" onClose={closeOwnerPanel}>
+            <Suspense fallback={null}>
+              <LazyOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
+            </Suspense>
+          </KnitLazyBoundary>
         ) : null}
       </section>
     </>
@@ -826,6 +860,7 @@ export function KnitPostList({
   postBasePath,
   getPostHref,
   showToolbar = true,
+  showSubscribe = true,
   showReadMore = true,
   showCommentCount = false,
   linkCommentCount = false,
@@ -853,6 +888,7 @@ export function KnitPostList({
           postBasePath={postBasePath}
           getPostHref={getPostHref}
           showToolbar={showToolbar}
+          showSubscribe={showSubscribe}
           showReadMore={showReadMore}
           showCommentCount={showCommentCount}
           linkCommentCount={linkCommentCount}

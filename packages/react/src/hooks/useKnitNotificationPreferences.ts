@@ -22,10 +22,15 @@ export interface UseKnitNotificationPreferencesResult {
     enabled: boolean | null,
     scope: "site" | "global",
   ) => Promise<void>;
-  /** Mute this site's notifications per channel (both channels are switched together) */
-  setSiteMuted: (muted: boolean) => Promise<void>;
-  /** Remove every override for this site and return to the all-sites settings (mute is unchanged) */
+  /** Remove every override for this site and return to the all-sites settings */
   clearSiteOverrides: () => Promise<void>;
+  /** Change subscription defaults (auto_subscribe_own_post or default email/push channel) */
+  setSubscriptionPreference: (
+    kind: "auto_subscribe_own_post" | "subscription",
+    channel: "email" | "push",
+    enabled: boolean | null,
+    scope: "site" | "global",
+  ) => Promise<void>;
 }
 
 export function useKnitNotificationPreferences(): UseKnitNotificationPreferencesResult {
@@ -122,28 +127,55 @@ export function useKnitNotificationPreferences(): UseKnitNotificationPreferences
     [update],
   );
 
-  const setSiteMuted = useCallback(
-    (muted: boolean) =>
-      update(
-        (["inApp", "email"] as const).map((channel) => ({
-          kind: "all" as const,
-          channel,
-          enabled: muted ? false : null,
-          scope: "site" as const,
-        })),
-      ),
+  const clearSiteOverrides = useCallback(() => {
+    const inputs: KnitUpdateNotificationPreferenceInput[] = (preferences?.items ?? [])
+      .filter((p) => p.site !== null)
+      .map(({ kind, channel }) => ({ kind, channel, enabled: null, scope: "site" as const }));
+    const subs = preferences?.subscriptions;
+    if (subs?.autoSubscribeOwnPost.site !== null && subs?.autoSubscribeOwnPost) {
+      inputs.push({
+        kind: "auto_subscribe_own_post",
+        channel: "email",
+        enabled: null,
+        scope: "site",
+      });
+    }
+    if (subs?.emailEnabled.site !== null && subs?.emailEnabled) {
+      inputs.push({
+        kind: "subscription",
+        channel: "email",
+        enabled: null,
+        scope: "site",
+      });
+    }
+    if (subs?.pushEnabled.site !== null && subs?.pushEnabled) {
+      inputs.push({
+        kind: "subscription",
+        channel: "push",
+        enabled: null,
+        scope: "site",
+      });
+    }
+    if (inputs.length === 0) return Promise.resolve();
+    return update(inputs);
+  }, [preferences, update]);
+
+  const setSubscriptionPreference = useCallback(
+    (
+      kind: "auto_subscribe_own_post" | "subscription",
+      channel: "email" | "push",
+      enabled: boolean | null,
+      scope: "site" | "global",
+    ) => update([{ kind, channel, enabled, scope }]),
     [update],
   );
 
-  const clearSiteOverrides = useCallback(
-    () =>
-      update(
-        (preferences?.items ?? [])
-          .filter((p) => p.site !== null)
-          .map(({ kind, channel }) => ({ kind, channel, enabled: null, scope: "site" as const })),
-      ),
-    [preferences, update],
-  );
-
-  return { preferences, isLoading, error, setPreference, setSiteMuted, clearSiteOverrides };
+  return {
+    preferences,
+    isLoading,
+    error,
+    setPreference,
+    clearSiteOverrides,
+    setSubscriptionPreference,
+  };
 }

@@ -13,7 +13,8 @@ import {
 } from "react";
 import { type TextSelection, getBlockStyleInfo, mapRenderedOffsetToRawOffset } from "../core";
 import { type UploadedImageInfo, useKnitMarkdownEditor } from "../headless/useKnitMarkdownEditor";
-import { type KnitEditorMessagesOverride, mergeEditorMessages } from "../messages";
+import { useStableLayers } from "../headless/useStableLayers";
+import { type KnitEditorMessagesInput, resolveEditorMessages } from "../messages";
 import { cn } from "../utils/cn";
 import { EditingPreviewBlock, InlineImagePreview } from "./EditingPreviewBlock";
 import { KnitEditorDefaultStyles } from "./KnitEditorDefaultStyles";
@@ -83,7 +84,7 @@ export interface KnitMarkdownEditorProps {
   className?: string;
   ariaLabel?: string;
   /** Overrides for UI, toolbar and slash command text */
-  messages?: KnitEditorMessagesOverride;
+  messages?: KnitEditorMessagesInput;
 }
 
 const HOLD_REORDER_DELAY_MS = 280;
@@ -185,7 +186,8 @@ export function KnitMarkdownEditor({
   ariaLabel,
   messages,
 }: KnitMarkdownEditorProps) {
-  const m = useMemo(() => mergeEditorMessages(messages), [messages]);
+  const stableMessages = useStableLayers(messages);
+  const m = useMemo(() => resolveEditorMessages(stableMessages), [stableMessages]);
   const effectivePlaceholder = placeholder ?? m.placeholder;
   const effectiveAriaLabel = ariaLabel ?? m.ariaLabel;
   const editorRootRef = useRef<HTMLDivElement | null>(null);

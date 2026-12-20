@@ -1,0 +1,137 @@
+import type { KnitEditorMessages } from "../messages";
+
+/**
+ * Japanese text for the editor. Typed as the full `KnitEditorMessages`, so a key added to the
+ * English defaults is a type error here until it is translated.
+ */
+export const KNIT_EDITOR_MESSAGES_JA: KnitEditorMessages = {
+  placeholder: "テキストを入力...（/ でコマンド）",
+  ariaLabel: "Markdown エディタ",
+  toolbarAriaLabel: "Markdown 書式ツールバー",
+  toolbar: {
+    undo: "元に戻す",
+    undoTitle: "元に戻す (Cmd/Ctrl+Z)",
+    redo: "やり直す",
+    redoTitle: "やり直す (Cmd/Ctrl+Shift+Z)",
+    h1: "見出し 1",
+    h2: "見出し 2",
+    h3: "見出し 3",
+    bold: "太字",
+    boldTitle: "太字 (Cmd/Ctrl+B)",
+    italic: "斜体",
+    italicTitle: "斜体 (Cmd/Ctrl+I)",
+    strike: "打ち消し線",
+    inlineCode: "インラインコード",
+    inlineCodeTitle: "インラインコード (Cmd/Ctrl+E)",
+    bulletList: "箇条書きリスト",
+    orderedList: "番号付きリスト",
+    taskList: "タスクリスト",
+    quote: "引用",
+    codeBlock: "コードブロック",
+    table: "テーブル",
+    horizontalRule: "区切り線",
+    link: "リンクを挿入",
+    linkTitle: "リンクを挿入 (Cmd/Ctrl+K)",
+    image: "画像を挿入",
+    imageTitle: "画像をアップロードして挿入",
+    moreMenu: "エディタメニュー",
+    moreMenuTitle: "表示・エディタ設定",
+  },
+  menu: {
+    livePreview: "オートプレビュー",
+    editingPreview: "編集用プレビュー",
+    fullscreen: "全画面で編集",
+  },
+  linkPopover: {
+    ariaLabel: "リンクを挿入",
+    labelPlaceholder: "表示テキスト（任意）",
+    labelAriaLabel: "リンクの表示テキスト",
+    urlPlaceholder: "https://example.com",
+    urlAriaLabel: "リンク URL",
+    submit: "挿入",
+    cancel: "キャンセル",
+    invalidUrl: "http://、https://、mailto:、/、# で始まる URL を入力してください。",
+  },
+  slashMenuAriaLabel: "ブロック挿入メニュー",
+  slashCommands: {
+    h1: {
+      label: "見出し 1",
+      description: "大見出しを挿入 (# )",
+      keywords: ["h1", "heading", "見出し"],
+    },
+    h2: {
+      label: "見出し 2",
+      description: "中見出しを挿入 (## )",
+      keywords: ["h2", "heading", "見出し"],
+    },
+    h3: {
+      label: "見出し 3",
+      description: "小見出しを挿入 (### )",
+      keywords: ["h3", "heading", "見出し"],
+    },
+    ul: {
+      label: "箇条書きリスト",
+      description: "リスト項目を開始 (- )",
+      keywords: ["ul", "list", "リスト"],
+    },
+    ol: {
+      label: "番号付きリスト",
+      description: "連番リストを開始 (1. )",
+      keywords: ["ol", "list", "番号"],
+    },
+    task: {
+      label: "タスクリスト",
+      description: "チェックボックス付きリスト (- [ ] )",
+      keywords: ["task", "todo", "タスク"],
+    },
+    quote: { label: "引用", description: "引用ブロックを挿入 (> )", keywords: ["quote", "引用"] },
+    code: {
+      label: "コードブロック",
+      description: "複数行のコードブロックを挿入",
+      keywords: ["code", "コード"],
+    },
+    table: {
+      label: "テーブル",
+      description: "Markdown 表を挿入",
+      keywords: ["table", "表", "テーブル"],
+    },
+    hr: {
+      label: "区切り線",
+      description: "水平線 (---) を挿入",
+      keywords: ["hr", "divider", "区切り線"],
+    },
+    image: {
+      label: "画像を挿入",
+      description: "画像ファイルをアップロードして本文へ挿入",
+      keywords: ["image", "img", "画像"],
+    },
+    link: {
+      label: "リンクを挿入",
+      description: "URL とテキストからリンクを挿入",
+      keywords: ["link", "url", "リンク"],
+    },
+  },
+  insertDefaults: {
+    bold: "太字テキスト",
+    italic: "斜体テキスト",
+    strike: "打ち消し線",
+    code: "code",
+    linkLabel: "リンクテキスト",
+    table: "| 見出し1 | 見出し2 |\n| --- | --- |\n| セル1 | セル2 |",
+  },
+  dropOverlay: "ここに画像をドロップして本文へ挿入",
+  uploadErrorDismissAriaLabel: "アップロードエラーを閉じる",
+  uploadFailed: "画像のアップロードに失敗しました。",
+  uploading: "画像をアップロード中...",
+  imageExpandAriaLabel: (alt) => `${alt} を拡大表示`,
+  draggingBlocks: (count) =>
+    `${count} ブロックを移動中 — 上下にドラッグして配置（Esc でキャンセル）`,
+  selectedBlocks: (count) => `${count} ブロック選択中（長押しで移動）`,
+  selectionActions: {
+    copy: "コピー",
+    cut: "切り取り",
+    delete: "削除",
+    clear: "解除 (Esc)",
+  },
+  stats: (characters, lines) => `${characters}文字 · ${lines}行`,
+};

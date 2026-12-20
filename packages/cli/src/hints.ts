@@ -340,6 +340,10 @@ export const HINTS: Record<string, HintEntry> = {
     hint: "The plan's space limit is reached. Delete a space, or the owner can change the plan.",
     retryable: false,
   },
+  PLAN_LIMIT_APPROVAL: {
+    hint: "Approval-based reply moderation requires a paid plan. The owner can upgrade the plan or use open/closed instead.",
+    retryable: false,
+  },
   PLAN_LIMIT_SITES: {
     hint: "The account's site limit is reached. A person has to delete a site or change the plan.",
     retryable: false,

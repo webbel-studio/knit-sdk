@@ -130,10 +130,32 @@ export interface KnitSiteConfig {
    */
   spaces?: { nonPublic: boolean };
   /**
+   * Subscription features and site-level allowances.
+   * `enabled === false` when the plan does not include subscriptions.
+   */
+  subscriptions?: KnitSiteSubscriptionsConfig;
+  /**
+   * Web Push configuration for this site.
+   */
+  push?: { enabled: boolean; vapidPublicKey: string | null };
+  /**
+   * Whether the approval reply policy is available on this site.
+   * Treated as available when missing.
+   */
+  approvalReplyPolicy?: boolean;
+  /**
    * URL of this site's plan page in the Console: where "See plans" goes in places a paid feature is locked.
    * The default UI shows it to the owner only. No link is shown when it is missing.
    */
   upgradeUrl?: string;
+}
+
+export interface KnitSiteSubscriptionsConfig {
+  enabled: boolean;
+  allowSite: boolean;
+  allowSpace: boolean;
+  allowOwnPost: boolean;
+  allowOtherPost: boolean;
 }
 
 export interface KnitPostBase {
@@ -417,6 +439,11 @@ export const KNIT_TRANSLATED_ERROR_CODES = [
   "PLAN_MEMBER_DISABLED",
   "PLAN_LIMIT_STORAGE",
   "PLAN_LIMIT_SPACES",
+  "PLAN_LIMIT_APPROVAL",
+  "PLAN_LIMIT_SUBSCRIPTIONS",
+  "SUBSCRIPTION_CHANNEL_REQUIRED",
+  "SUBSCRIPTION_LIMIT_REACHED",
+  "SUBSCRIPTION_DISABLED",
   // Members (owner panel)
   "AUDIENCE_ALREADY_MEMBER",
   "AUDIENCE_NOT_FOUND",
@@ -596,6 +623,11 @@ export interface KnitUpdatePostInput<K extends string = KnitPostTypeKey> {
   excerpt?: string | null;
   /** Admin labels (admin only, ignored otherwise; up to 10, 32 characters each) */
   adminLabels?: string[];
+  /**
+   * URL of the page the post was published from, used as the link in subscription emails/push.
+   * Defaults to the current page in browsers when publishing.
+   */
+  pageUrl?: string;
 }
 
 export interface KnitDeletePostResponse {
@@ -854,6 +886,7 @@ export type KnitSpaceLockedMode = (typeof KNIT_SPACE_LOCKED_MODES)[number];
 
 /** A space the viewer can read, returned by `GET /v1/spaces` */
 export interface KnitSpace {
+  id?: string;
   /** Identifier chosen by the developer in the Console (the value passed to `<PostList space="..." />`) */
   key: KnitReadSpaceKey;
   name: string;
@@ -876,6 +909,8 @@ export interface KnitSpace {
   defaultReplyPolicy: KnitReplyPolicy;
   /** Maximum reply depth (0 is flat, 1 is top level plus one reply level). `maxDepth` cannot exceed this */
   maxReplyDepth: number;
+  /** Whether readers can subscribe to this space (effective only when the site allows space subscriptions) */
+  allowSubscription?: boolean;
 }
 
 export interface KnitSpacesResponse {
@@ -889,6 +924,7 @@ export interface KnitUpdateSpaceSettingsInput {
   readableBy?: KnitSpaceReadableBy;
   writableBy?: KnitSpaceWritableBy;
   lockedMode?: KnitSpaceLockedMode;
+  allowSubscription?: boolean;
   /**
    * Marks that a change widening who can read was confirmed. Without it the API returns 409 `SPACE_WIDEN_UNCONFIRMED`
    * with the affected counts (`details.postCount`, `details.replyCount`). Confirm, then resend with this set
@@ -994,6 +1030,10 @@ export interface KnitPresignMediaResponse {
 
 export interface KnitUpdateSiteSettingsInput {
   ngWords?: string[];
+  allowSiteSubscription?: boolean;
+  allowSpaceSubscription?: boolean;
+  allowOwnPostSubscription?: boolean;
+  allowOtherPostSubscription?: boolean;
 }
 
 export interface KnitExportPostItem {
@@ -1134,21 +1174,76 @@ export interface KnitNotificationPreference {
   site: boolean | null;
 }
 
+export interface KnitScopedBooleanPreference {
+  /** Value when nothing is set */
+  default: boolean;
+  /** Effective value (site override, then global, then default) */
+  effective: boolean;
+  global: boolean | null;
+  site: boolean | null;
+}
+
 export interface KnitNotificationPreferencesResponse {
   /**
    * Only kinds and channels that involve the recipient and are delivered on this site (admin-only kinds go to this site's admins only).
    * Combinations with no row are not shown in settings
    */
   items: KnitNotificationPreference[];
-  /** Whether this site's notifications are muted per channel */
-  muted: Record<KnitNotificationChannel, boolean>;
+  /** Subscription default preferences for this user on this site */
+  subscriptions?: {
+    autoSubscribeOwnPost: KnitScopedBooleanPreference;
+    emailEnabled: KnitScopedBooleanPreference;
+    pushEnabled: KnitScopedBooleanPreference;
+  };
 }
 
 export interface KnitUpdateNotificationPreferenceInput {
-  /** `all` covers every kind on the site (site mute). Only valid with `scope: "site"` */
-  kind: KnitNotificationKind | "all";
-  channel: KnitNotificationChannel;
-  /** null removes the override (for `all`, null and false are the same and unmute) */
+  kind: KnitNotificationKind | "auto_subscribe_own_post" | "subscription";
+  channel: KnitNotificationChannel | "push";
+  /** null removes the override */
   enabled: boolean | null;
   scope: "site" | "global";
+}
+
+export interface KnitRegisterPushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  origin?: string;
+}
+
+export const KNIT_SUBSCRIPTION_TARGET_TYPES = ["site", "space", "post"] as const;
+export type KnitSubscriptionTargetType = (typeof KNIT_SUBSCRIPTION_TARGET_TYPES)[number];
+
+export interface KnitSubscription {
+  id: string;
+  siteId: string;
+  targetType: KnitSubscriptionTargetType;
+  targetId: string;
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** Optional target summary for display in subscription lists */
+  targetTitle?: string | null;
+  targetSpaceKey?: string | null;
+}
+
+export interface KnitPutSubscriptionInput {
+  targetType: KnitSubscriptionTargetType;
+  targetId: string;
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+}
+
+export interface KnitSubscriber {
+  userId: string;
+  name: string;
+  handle: string | null;
+  image: string | null;
+  createdAt: string;
+}
+
+export interface KnitSubscribersResponse {
+  count: number;
+  subscribers: KnitSubscriber[];
 }

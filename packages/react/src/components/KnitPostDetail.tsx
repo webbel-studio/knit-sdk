@@ -17,12 +17,14 @@ import { Auth } from "../primitives/Auth";
 import { OwnerPanel } from "../primitives/OwnerPanel";
 import { PostDetail, usePostDetailContext } from "../primitives/PostDetail";
 import { SiteAdmin } from "../primitives/SiteAdmin";
+import { SubscriptionButton } from "../primitives/SubscriptionButton";
 import { cn } from "../utils/cn";
 import { getInitials, resolvePostHref } from "../utils/format";
 import { type KnitLabel, isHiddenLabel, resolveLabel } from "../utils/labels";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitGearIcon } from "./KnitGearIcon";
 import { KnitImageLightbox } from "./KnitImageLightbox";
+import { KnitLazyBoundary } from "./KnitLazyBoundary";
 import { KnitPostCard } from "./KnitPostList";
 import { KnitThreadSection } from "./KnitThreadSection";
 import { type KnitUIComponents, useKnitUIComponents } from "./customization";
@@ -53,6 +55,8 @@ export interface KnitPostDetailProps {
   onDeleted?: () => void;
   /** Show the thread section automatically (default: false. When true, it follows the post state) */
   showThread?: boolean;
+  /** Show the subscribe button for this post (default: true) */
+  showSubscribe?: boolean;
   /** Text of the back link. Takes precedence over `messages.postDetail.backToList`. `null` hides the link */
   backToList?: KnitLabel;
   /** Overrides parts of this detail view (`PostCard`, `PostEditor`, `ThreadItem`). Takes precedence over `UIProvider`. */
@@ -71,6 +75,7 @@ function PostDetailInner({
   onSlugChange,
   onDeleted,
   showThread,
+  showSubscribe,
   backToList,
   components: componentsProp,
   commentEditorVariant,
@@ -83,6 +88,7 @@ function PostDetailInner({
   onSlugChange?: (nextSlug: string, post: KnitActivePost) => void;
   onDeleted?: () => void;
   showThread: boolean;
+  showSubscribe: boolean;
   backToList?: KnitLabel;
   components?: Pick<KnitUIComponents, "PostCard" | "PostEditor" | "ThreadItem">;
   commentEditorVariant?: KnitEditorVariant;
@@ -135,7 +141,7 @@ function PostDetailInner({
   const [commentsRefreshKey, setCommentsRefreshKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
-  const { isOpen: isOwnerPanelOpen } = useKnitOwnerPanel();
+  const { isOpen: isOwnerPanelOpen, close: closeOwnerPanel } = useKnitOwnerPanel();
   const PostCardComponent = components?.PostCard ?? KnitPostCard;
   const PostEditorComponent = components?.PostEditor ?? LazyPostEditor;
 
@@ -224,23 +230,25 @@ function PostDetailInner({
         <PostDetail.Error className="knit-error" />
 
         {isEditing && canEdit && !user?.isBlocked ? (
-          <Suspense fallback={null}>
-            <PostEditorComponent
-              initialPost={post}
-              onSaved={(saved) => {
-                const { slugChanged } = applySavedPost(saved);
-                setIsEditing(false);
-                setToast(m.postList.toastPostUpdated);
-                if (slugChanged && !onSlugChange && saved.slug) {
-                  const nextHref = resolvePostHref(saved.slug, { postBasePath, getPostHref });
-                  if (nextHref) {
-                    window.history.replaceState(null, "", nextHref);
+          <KnitLazyBoundary onClose={() => setIsEditing(false)}>
+            <Suspense fallback={null}>
+              <PostEditorComponent
+                initialPost={post}
+                onSaved={(saved) => {
+                  const { slugChanged } = applySavedPost(saved);
+                  setIsEditing(false);
+                  setToast(m.postList.toastPostUpdated);
+                  if (slugChanged && !onSlugChange && saved.slug) {
+                    const nextHref = resolvePostHref(saved.slug, { postBasePath, getPostHref });
+                    if (nextHref) {
+                      window.history.replaceState(null, "", nextHref);
+                    }
                   }
-                }
-              }}
-              onCancel={() => setIsEditing(false)}
-            />
-          </Suspense>
+                }}
+                onCancel={() => setIsEditing(false)}
+              />
+            </Suspense>
+          </KnitLazyBoundary>
         ) : (
           <PostCardComponent
             post={canManageSite ? post : { ...post, adminLabels: undefined }}
@@ -259,6 +267,18 @@ function PostDetailInner({
             markdownComponents={markdownComponents}
           />
         )}
+
+        {showSubscribe && !post.locked && post.status === "published" ? (
+          <div className="knit-detail-subscribe">
+            <SubscriptionButton
+              targetType="post"
+              targetId={post.id}
+              isOwnPost={post.author.id === user?.id}
+              spaceKey={post.space}
+              postStatus={post.status}
+            />
+          </div>
+        ) : null}
 
         {showThread && !post.locked ? (
           <KnitThreadSection
@@ -282,27 +302,31 @@ function PostDetailInner({
         ) : null}
 
         {activeProfile ? (
-          <Suspense fallback={null}>
-            <LazyProfileModal
-              userId={activeProfile.id}
-              initialProfile={activeProfile}
-              onClose={() => setActiveProfile(null)}
-              onProfileUpdated={(updated) => {
-                syncAuthorProfile(updated);
-                setCommentsRefreshKey((k) => k + 1);
-              }}
-              onAccountDeleted={() => {
-                setCommentsRefreshKey((k) => k + 1);
-              }}
-            />
-          </Suspense>
+          <KnitLazyBoundary variant="modal" onClose={() => setActiveProfile(null)}>
+            <Suspense fallback={null}>
+              <LazyProfileModal
+                userId={activeProfile.id}
+                initialProfile={activeProfile}
+                onClose={() => setActiveProfile(null)}
+                onProfileUpdated={(updated) => {
+                  syncAuthorProfile(updated);
+                  setCommentsRefreshKey((k) => k + 1);
+                }}
+                onAccountDeleted={() => {
+                  setCommentsRefreshKey((k) => k + 1);
+                }}
+              />
+            </Suspense>
+          </KnitLazyBoundary>
         ) : null}
 
         {/* The owner panel registers itself as the host when it mounts. Do not call useIsOwnerPanelHost here: this component would register first and the panel would never become the host */}
         {isOwnerPanelOpen ? (
-          <Suspense fallback={null}>
-            <LazyOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
-          </Suspense>
+          <KnitLazyBoundary variant="modal" onClose={closeOwnerPanel}>
+            <Suspense fallback={null}>
+              <LazyOwnerPanel postBasePath={postBasePath} getPostHref={getPostHref} />
+            </Suspense>
+          </KnitLazyBoundary>
         ) : null}
       </div>
     </>
@@ -317,6 +341,7 @@ export function KnitPostDetail({
   onSlugChange,
   onDeleted,
   showThread = false,
+  showSubscribe = true,
   backToList,
   components,
   commentEditorVariant,
@@ -333,6 +358,7 @@ export function KnitPostDetail({
           onSlugChange={onSlugChange}
           onDeleted={onDeleted}
           showThread={showThread}
+          showSubscribe={showSubscribe}
           backToList={backToList}
           components={components}
           commentEditorVariant={commentEditorVariant}

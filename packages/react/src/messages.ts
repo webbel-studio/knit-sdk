@@ -37,6 +37,10 @@ export interface KnitMessages {
     logout: string;
     moderation: string;
     poweredByCta: string;
+    /** Shown in place of UI that could not be loaded (e.g. an old tab after a deploy) */
+    loadFailed: string;
+    /** Button that reloads the page */
+    reload: string;
   };
   collectionPicker: {
     label: string;
@@ -306,6 +310,20 @@ export interface KnitMessages {
     membersExpired: string;
     toastMemberAdded: string;
     toastMemberRemoved: string;
+    subscriptionsHeading: string;
+    subscriptionsHint: string;
+    allowSiteSubscriptionLabel: string;
+    allowSpaceSubscriptionLabel: string;
+    allowOwnPostSubscriptionLabel: string;
+    allowOtherPostSubscriptionLabel: string;
+    spaceAllowSubscriptionLabel: string;
+    spaceSubscriptionParentDisabledHint: string;
+    subscriptionDisableHint: string;
+    subscribersHeading: string;
+    subscribersCount: (count: number) => string;
+    subscribersLoading: string;
+    subscribersEmpty: string;
+    toastSiteSaved: string;
   };
   /** Lock display and upgrade notice for a site whose plan lacks a feature */
   upgrade: {
@@ -326,6 +344,8 @@ export interface KnitMessages {
     spacePausedNotice: string;
     /** Notifications tab */
     notificationsBody: string;
+    /** Subscriptions section in Settings tab */
+    subscriptionsBody: string;
   };
   notifications: {
     bellAriaLabel: string;
@@ -352,8 +372,28 @@ export interface KnitMessages {
     scopeLabel: string;
     scopeSite: string;
     scopeGlobal: string;
-    muteSite: string;
-    mutedHint: string;
+    autoSubscribeOwnPost: string;
+    subscriptionDefaultsLabel: string;
+    pushChannel: string;
+    pushUnregister: string;
+  };
+  subscriptions: {
+    subscribe: string;
+    subscribing: string;
+    subscribed: string;
+    unsubscribe: string;
+    unsubscribeConfirm: string;
+    emailChannel: string;
+    pushChannel: string;
+    publicNotice: string;
+    disabledByAdmin: string;
+    loading: string;
+    emptyList: string;
+    listTitle: string;
+    targetSite: string;
+    targetSpace: string;
+    targetPost: string;
+    untitledPost: string;
   };
   lightbox: {
     dialogAriaLabel: string;
@@ -404,6 +444,11 @@ export interface KnitMessages {
     audienceRemoveFailed: string;
     notificationsLoadFailed: string;
     notificationUpdateFailed: string;
+    subscriptionsLoadFailed: string;
+    subscriptionUpdateFailed: string;
+    pushSubscribeFailed: string;
+    pushPermissionDenied: string;
+    pushPermissionDismissed: string;
     /** Rate limit (generic text for operations other than comments and reports) */
     rateLimited: (seconds: number | null) => string;
   };
@@ -415,33 +460,21 @@ export interface KnitMessages {
   editor: KnitEditorMessages;
 }
 
-export type KnitMessagesOverride = {
-  common?: Partial<KnitMessages["common"]>;
-  collectionPicker?: Partial<KnitMessages["collectionPicker"]>;
-  comments?: Partial<KnitMessages["comments"]>;
-  postList?: Partial<KnitMessages["postList"]>;
-  postDetail?: Partial<KnitMessages["postDetail"]>;
-  postEditor?: Partial<KnitMessages["postEditor"]>;
-  profile?: Partial<KnitMessages["profile"]>;
-  report?: Omit<Partial<KnitMessages["report"]>, "reasons"> & {
-    reasons?: Partial<Record<ReportReason, Partial<{ label: string; description: string }>>>;
-  };
-  moderation?: Omit<Partial<KnitMessages["moderation"]>, "actionLabels"> & {
-    actionLabels?: Partial<Record<ReportResolutionAction, string>>;
-  };
-  ownerPanel?: Partial<KnitMessages["ownerPanel"]>;
-  upgrade?: Partial<KnitMessages["upgrade"]>;
-  notifications?: Omit<
-    Partial<KnitMessages["notifications"]>,
-    "kinds" | "channels" | "kindLabels"
-  > & {
-    kinds?: Partial<KnitMessages["notifications"]["kinds"]>;
-    channels?: Partial<KnitMessages["notifications"]["channels"]>;
-    kindLabels?: Partial<KnitMessages["notifications"]["kindLabels"]>;
-  };
-  lightbox?: Partial<KnitMessages["lightbox"]>;
-  errors?: Partial<KnitMessages["errors"]>;
-  errorCodes?: Partial<KnitMessages["errorCodes"]>;
+/**
+ * A partial copy of `T` at every depth: any one text can be overridden on its own. Functions (texts
+ * that take a count or a name) and lists (such as keywords) are replaced as a whole.
+ */
+export type KnitMessagesDeepPartial<T> = {
+  [K in keyof T]?: T[K] extends (...args: never[]) => unknown
+    ? T[K]
+    : T[K] extends readonly unknown[]
+      ? T[K]
+      : T[K] extends object
+        ? KnitMessagesDeepPartial<T[K]>
+        : T[K];
+};
+
+export type KnitMessagesOverride = KnitMessagesDeepPartial<Omit<KnitMessages, "editor">> & {
   editor?: KnitEditorMessagesOverride;
 };
 
@@ -468,6 +501,8 @@ export const DEFAULT_KNIT_MESSAGES: KnitMessages = {
     logout: "Sign out",
     moderation: "Moderation",
     poweredByCta: "Add Knit to your site",
+    loadFailed: "This couldn't be loaded. Reload the page and try again.",
+    reload: "Reload page",
   },
   collectionPicker: {
     label: "Collection",
@@ -785,6 +820,23 @@ export const DEFAULT_KNIT_MESSAGES: KnitMessages = {
     membersExpired: "Expired",
     toastMemberAdded: "Member added.",
     toastMemberRemoved: "Member removed.",
+    subscriptionsHeading: "Subscriptions",
+    subscriptionsHint:
+      "Choose what readers can subscribe to on this site. Available on paid plans.",
+    allowSiteSubscriptionLabel: "Allow subscribing to the whole site",
+    allowSpaceSubscriptionLabel: "Allow subscribing to spaces",
+    allowOwnPostSubscriptionLabel: "Allow subscribing to own posts",
+    allowOtherPostSubscriptionLabel: "Allow subscribing to other people's posts",
+    spaceAllowSubscriptionLabel: "Allow subscriptions in this space",
+    spaceSubscriptionParentDisabledHint:
+      "Disabled because space subscriptions are turned off at the site level.",
+    subscriptionDisableHint:
+      "Turning this off pauses deliveries to existing subscribers until re-enabled.",
+    subscribersHeading: "Site subscribers",
+    subscribersCount: (count) => `${count} subscriber${count === 1 ? "" : "s"}`,
+    subscribersLoading: "Loading subscribers...",
+    subscribersEmpty: "No subscribers yet.",
+    toastSiteSaved: "Site settings saved.",
   },
   upgrade: {
     button: "See plans",
@@ -799,6 +851,8 @@ export const DEFAULT_KNIT_MESSAGES: KnitMessages = {
     spacePausedNotice: "New posts and replies are paused in this space.",
     notificationsBody:
       "Upgrade to get the notification list and notification emails. Report emails stay available.",
+    subscriptionsBody:
+      "Subscriptions let readers follow your site, spaces, or posts by email and Web Push. Available on paid plans.",
   },
   notifications: {
     bellAriaLabel: "Notifications",
@@ -836,8 +890,28 @@ export const DEFAULT_KNIT_MESSAGES: KnitMessages = {
     scopeLabel: "Apply to",
     scopeSite: "This site",
     scopeGlobal: "All sites",
-    muteSite: "Mute all notifications from this site",
-    mutedHint: "Muted. Turn off the mute to receive notifications from this site.",
+    autoSubscribeOwnPost: "Automatically subscribe to posts and replies you write",
+    subscriptionDefaultsLabel: "Default channels for new subscriptions",
+    pushChannel: "Browser (Web Push)",
+    pushUnregister: "Disable Web Push on this browser",
+  },
+  subscriptions: {
+    subscribe: "Subscribe",
+    subscribing: "Subscribing...",
+    subscribed: "Subscribed",
+    unsubscribe: "Unsubscribe",
+    unsubscribeConfirm: "Unsubscribe from this?",
+    emailChannel: "Email",
+    pushChannel: "Web Push",
+    publicNotice: "Your display name and avatar will be visible to the site administrators.",
+    disabledByAdmin: "Paused by site administrator",
+    loading: "Loading...",
+    emptyList: "No subscriptions yet.",
+    listTitle: "Subscriptions",
+    targetSite: "Site",
+    targetSpace: "Space",
+    targetPost: "Post",
+    untitledPost: "Untitled post",
   },
   lightbox: {
     dialogAriaLabel: "Image preview",
@@ -888,6 +962,12 @@ export const DEFAULT_KNIT_MESSAGES: KnitMessages = {
     siteSettingsUpdateFailed: "Failed to update site settings.",
     notificationsLoadFailed: "Failed to load notifications.",
     notificationUpdateFailed: "Failed to update notifications.",
+    subscriptionsLoadFailed: "Failed to load subscriptions.",
+    subscriptionUpdateFailed: "Failed to update subscription.",
+    pushSubscribeFailed: "Failed to update Web Push notifications.",
+    pushPermissionDenied:
+      "Browser notifications are blocked. Allow notifications in your browser settings to enable Web Push.",
+    pushPermissionDismissed: "Notification permission was not granted.",
     exportFailed: "Failed to export data.",
     audienceLoadFailed: "Failed to load members.",
     audienceAddFailed: "Failed to add the member.",
@@ -919,6 +999,12 @@ export const DEFAULT_KNIT_MESSAGES: KnitMessages = {
       "This site has reached its image storage limit. Delete images you no longer need, or ask the site owner to upgrade the plan.",
     PLAN_LIMIT_SPACES:
       "This site's current plan does not allow new posts in non-public spaces, or adding and changing members.",
+    PLAN_LIMIT_APPROVAL: "Approval-based reply moderation is available on Personal and Pro plans.",
+    PLAN_LIMIT_SUBSCRIPTIONS: "Subscriptions and Web Push are available on Personal and Pro plans.",
+    SUBSCRIPTION_CHANNEL_REQUIRED:
+      "Keep at least one channel (email or Web Push) enabled, or unsubscribe.",
+    SUBSCRIPTION_LIMIT_REACHED: "You have reached the maximum number of subscriptions (500).",
+    SUBSCRIPTION_DISABLED: "Subscriptions for this target are disabled by the site administrator.",
     SPACE_WIDEN_UNCONFIRMED: "This change needs to be confirmed first.",
     SPACE_SETTINGS_CHANGED:
       "The space settings were changed by someone else. Reload and try again.",
@@ -968,88 +1054,61 @@ export const DEFAULT_KNIT_MESSAGES: KnitMessages = {
   editor: DEFAULT_KNIT_EDITOR_MESSAGES,
 };
 
-function mergeDefined<T extends object>(base: T, overrides?: Partial<T>): T {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Lays `overrides` over `base` at every depth. `undefined` keeps the text of `base`. */
+function mergeDeep<T>(base: T, overrides: unknown): T {
+  if (!isPlainObject(base) || !isPlainObject(overrides)) return base;
+  const result: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) continue;
+    const current = result[key];
+    result[key] =
+      isPlainObject(current) && isPlainObject(value) ? mergeDeep(current, value) : value;
+  }
+  return result as T;
+}
+
+/**
+ * Lays `overrides` over `base` (the English defaults unless given), at every depth. Keys left
+ * out, or set to `undefined`, keep the text of `base`.
+ */
+export function mergeKnitMessages(
+  overrides?: KnitMessagesOverride,
+  base: KnitMessages = DEFAULT_KNIT_MESSAGES,
+): KnitMessages {
   if (!overrides) return base;
-  const result = { ...base };
-  for (const key of Object.keys(overrides) as Array<keyof T>) {
-    const val = overrides[key];
-    if (val !== undefined) {
-      result[key] = val as T[keyof T];
-    }
+  const { editor, ...rest } = overrides;
+  return {
+    ...mergeDeep(base, rest),
+    editor: mergeEditorMessages(editor, base.editor),
+  };
+}
+
+/**
+ * What `KnitProvider`'s `messages` accepts: one set of overrides, or several laid over each other in
+ * order, later ones winning. A language pack such as `KNIT_MESSAGES_JA` is a full set, so it can be
+ * the first layer and a site's own wording the next.
+ */
+export type KnitMessagesInput = KnitMessagesOverride | readonly KnitMessagesLayer[];
+
+/** One layer of `KnitMessagesInput`. `false`, `null` and `undefined` are skipped, so `isJa && KNIT_MESSAGES_JA` works. */
+export type KnitMessagesLayer = KnitMessagesOverride | false | null | undefined;
+
+/** Resolves `KnitProvider`'s `messages` to a full set, laying each layer over the English defaults. */
+export function resolveKnitMessages(input?: KnitMessagesInput): KnitMessages {
+  if (!isMessagesLayers(input)) return mergeKnitMessages(input);
+  let result = DEFAULT_KNIT_MESSAGES;
+  for (const layer of input) {
+    if (layer) result = mergeKnitMessages(layer, result);
   }
   return result;
 }
 
-export function mergeKnitMessages(overrides?: KnitMessagesOverride): KnitMessages {
-  if (!overrides) return DEFAULT_KNIT_MESSAGES;
-
-  const reasons = { ...DEFAULT_KNIT_MESSAGES.report.reasons };
-  if (overrides.report?.reasons) {
-    for (const key of Object.keys(overrides.report.reasons) as ReportReason[]) {
-      const ov = overrides.report.reasons[key];
-      if (!ov) continue;
-      reasons[key] = mergeDefined(DEFAULT_KNIT_MESSAGES.report.reasons[key], ov);
-    }
-  }
-
-  const reportOverrides = overrides.report
-    ? { ...overrides.report, reasons: undefined }
-    : undefined;
-  const moderationOverrides = overrides.moderation
-    ? { ...overrides.moderation, actionLabels: undefined }
-    : undefined;
-
-  const notificationOverrides = overrides.notifications
-    ? {
-        ...overrides.notifications,
-        kinds: undefined,
-        channels: undefined,
-        kindLabels: undefined,
-      }
-    : undefined;
-
-  return {
-    common: mergeDefined(DEFAULT_KNIT_MESSAGES.common, overrides.common),
-    collectionPicker: mergeDefined(
-      DEFAULT_KNIT_MESSAGES.collectionPicker,
-      overrides.collectionPicker,
-    ),
-    comments: mergeDefined(DEFAULT_KNIT_MESSAGES.comments, overrides.comments),
-    postList: mergeDefined(DEFAULT_KNIT_MESSAGES.postList, overrides.postList),
-    postDetail: mergeDefined(DEFAULT_KNIT_MESSAGES.postDetail, overrides.postDetail),
-    postEditor: mergeDefined(DEFAULT_KNIT_MESSAGES.postEditor, overrides.postEditor),
-    profile: mergeDefined(DEFAULT_KNIT_MESSAGES.profile, overrides.profile),
-    report: {
-      ...mergeDefined(DEFAULT_KNIT_MESSAGES.report, reportOverrides),
-      reasons,
-    },
-    moderation: {
-      ...mergeDefined(DEFAULT_KNIT_MESSAGES.moderation, moderationOverrides),
-      actionLabels: mergeDefined(
-        DEFAULT_KNIT_MESSAGES.moderation.actionLabels,
-        overrides.moderation?.actionLabels,
-      ),
-    },
-    ownerPanel: mergeDefined(DEFAULT_KNIT_MESSAGES.ownerPanel, overrides.ownerPanel),
-    upgrade: mergeDefined(DEFAULT_KNIT_MESSAGES.upgrade, overrides.upgrade),
-    notifications: {
-      ...mergeDefined(DEFAULT_KNIT_MESSAGES.notifications, notificationOverrides),
-      kinds: mergeDefined(
-        DEFAULT_KNIT_MESSAGES.notifications.kinds,
-        overrides.notifications?.kinds,
-      ),
-      channels: mergeDefined(
-        DEFAULT_KNIT_MESSAGES.notifications.channels,
-        overrides.notifications?.channels,
-      ),
-      kindLabels: mergeDefined(
-        DEFAULT_KNIT_MESSAGES.notifications.kindLabels,
-        overrides.notifications?.kindLabels,
-      ),
-    },
-    lightbox: mergeDefined(DEFAULT_KNIT_MESSAGES.lightbox, overrides.lightbox),
-    errors: mergeDefined(DEFAULT_KNIT_MESSAGES.errors, overrides.errors),
-    errorCodes: mergeDefined(DEFAULT_KNIT_MESSAGES.errorCodes, overrides.errorCodes),
-    editor: mergeEditorMessages(overrides.editor),
-  };
+function isMessagesLayers(
+  input: KnitMessagesInput | undefined,
+): input is readonly KnitMessagesLayer[] {
+  return Array.isArray(input);
 }

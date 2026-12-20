@@ -34,8 +34,12 @@ export {
   DEFAULT_KNIT_LOCALE,
   DEFAULT_KNIT_MESSAGES,
   type KnitMessages,
+  type KnitMessagesDeepPartial,
+  type KnitMessagesInput,
+  type KnitMessagesLayer,
   type KnitMessagesOverride,
   mergeKnitMessages,
+  resolveKnitMessages,
 } from "./messages";
 export * from "./hooks";
 export { cn } from "./utils/cn";

@@ -98,6 +98,8 @@ export {
   type NotificationsView,
   useNotificationsContext,
 } from "./Notifications";
+export { SubscriptionButton, type SubscriptionButtonProps } from "./SubscriptionButton";
+export { SubscriptionList, type SubscriptionListProps } from "./SubscriptionList";
 export {
   NotificationSettings,
   type NotificationSettingsContextValue,
