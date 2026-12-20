@@ -14,6 +14,7 @@ npm install @webbel/knit-react
 - `@webbel/knit-react/primitives`: Unstyled compound components (`PostList.*`, `Composer.*`, `PostThread.*`, etc.)
 - `@webbel/knit-react/ui`: Zero-config default UI components (`PostList`, `PostDetail`, `ThreadSection`, `UIProvider`, etc.)
 - `@webbel/knit-react/next`: Next.js App Router helpers (`createKnitHandler`, `createKnitServerClient`, `generateKnitPostMetadata`)
+- `@webbel/knit-react/locales/ja`: Japanese language pack for the whole UI (`KNIT_MESSAGES_JA`), passed to `KnitProvider`'s `messages`
 - `@webbel/knit-react/styles.css`: Static stylesheet (optional; `@webbel/knit-react/ui` injects styles automatically by default)
 
 ## Documentation

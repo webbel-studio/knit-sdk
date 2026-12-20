@@ -13,6 +13,7 @@ import {
 } from "@webbel/knit-core";
 import {
   type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   createContext,
@@ -20,7 +21,12 @@ import {
   useEffect,
   useRef,
 } from "react";
-import { useKnitMessages, useKnitSession, useKnitSpaces } from "../context/KnitProvider";
+import {
+  useKnitMessages,
+  useKnitSession,
+  useKnitSite,
+  useKnitSpaces,
+} from "../context/KnitProvider";
 import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
 import {
   type UseKnitSiteAdminOptions,
@@ -126,6 +132,7 @@ function SiteAdminDefaultReplyPolicySelect({
   const { canManageSite } = useKnitSession();
   const { getSpace } = useKnitSpaces();
   const m = useKnitMessages();
+  const { approvalReplyPolicy } = useKnitPlanFeatures();
   const { updateSpaceSettings, savingSpaceKey } = useSiteAdminContext();
   const current = getSpace(space);
   if (!canManageSite || !current) return null;
@@ -142,11 +149,17 @@ function SiteAdminDefaultReplyPolicySelect({
         });
       }}
     >
-      {KNIT_REPLY_POLICIES.map((policy) => (
-        <option key={policy} value={policy}>
-          {m.postEditor.replyPolicies[policy]}
-        </option>
-      ))}
+      {KNIT_REPLY_POLICIES.map((policy) => {
+        const locked =
+          !approvalReplyPolicy && policy === "approval" && policy !== current.defaultReplyPolicy;
+        return (
+          <option key={policy} value={policy} disabled={locked}>
+            {locked
+              ? m.upgrade.lockedOption(m.postEditor.replyPolicies[policy])
+              : m.postEditor.replyPolicies[policy]}
+          </option>
+        );
+      })}
     </select>
   );
 }
@@ -309,6 +322,39 @@ function SiteAdminLockedModeSelect({
   );
 }
 
+/** Checkbox for `allowSubscription` on one space */
+function SiteAdminAllowSubscriptionToggle({
+  space,
+  onSaved,
+  disabled,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "checked" | "onChange"> & {
+  space: KnitSpaceKey;
+  onSaved?: () => void;
+}) {
+  const { canManageSite } = useKnitSession();
+  const { getSpace } = useKnitSpaces();
+  const site = useKnitSite();
+  const { subscriptions } = useKnitPlanFeatures();
+  const { updateSpaceSettings, savingSpaceKey } = useSiteAdminContext();
+  const current = getSpace(space);
+  if (!canManageSite || !current) return null;
+  const parentDisabled = !subscriptions || site?.subscriptions?.allowSpace === false;
+  return (
+    <input
+      {...rest}
+      type="checkbox"
+      checked={current.allowSubscription ?? true}
+      disabled={disabled ?? (parentDisabled || savingSpaceKey !== null)}
+      onChange={(e) => {
+        void updateSpaceSettings(space, { allowSubscription: e.target.checked }).then((ok) => {
+          if (ok) onSaved?.();
+        });
+      }}
+    />
+  );
+}
+
 export interface SiteAdminWidenConfirmRenderState {
   title: string;
   /** Confirmation text with the counts and who will gain access */
@@ -408,11 +454,18 @@ function SiteAdminSpaceSettings({
 }: SiteAdminSpaceSettingsProps) {
   const { canManageSite } = useKnitSession();
   const { getSpace } = useKnitSpaces();
+  const site = useKnitSite();
+  const { subscriptions: subscriptionsEnabled } = useKnitPlanFeatures();
   const m = useKnitMessages();
   const { savingSpaceKey } = useSiteAdminContext();
   const current = getSpace(space);
   if (!canManageSite || !current) return null;
   const isSaving = savingSpaceKey === space;
+  const spaceSubParentDisabledHint = !subscriptionsEnabled
+    ? m.upgrade.subscriptionsBody
+    : site?.subscriptions?.allowSpace === false
+      ? m.ownerPanel.spaceSubscriptionParentDisabledHint
+      : null;
 
   return (
     <fieldset className={className} aria-busy={isSaving}>
@@ -470,6 +523,14 @@ function SiteAdminSpaceSettings({
               onSaved={onSaved}
             />
           </label>
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the inner Toggle renders an <input> */}
+          <label className="knit-owner-field knit-owner-field-check">
+            <SiteAdminAllowSubscriptionToggle space={space} onSaved={onSaved} />
+            <span>{m.ownerPanel.spaceAllowSubscriptionLabel}</span>
+          </label>
+          {spaceSubParentDisabledHint ? (
+            <p className="knit-muted knit-sub-notice">{spaceSubParentDisabledHint}</p>
+          ) : null}
         </>
       )}
     </fieldset>
@@ -503,5 +564,6 @@ export const SiteAdmin = {
   WidenConfirm: SiteAdminWidenConfirm,
   DefaultReplyPolicySelect: SiteAdminDefaultReplyPolicySelect,
   MaxReplyDepthSelect: SiteAdminMaxReplyDepthSelect,
+  AllowSubscriptionToggle: SiteAdminAllowSubscriptionToggle,
   Error: SiteAdminError,
 };

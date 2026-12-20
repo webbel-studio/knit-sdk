@@ -49,6 +49,19 @@ export {
   type UseKnitAudienceResult,
 } from "./useKnitAudience";
 export {
+  useKnitPushSubscription,
+  type UseKnitPushSubscriptionOptions,
+  type UseKnitPushSubscriptionResult,
+} from "./useKnitPushSubscription";
+export {
+  type KnitSubscriptionDefaults,
+  useKnitSubscription,
+  useKnitSubscriptions,
+  type UseKnitSubscriptionOptions,
+  type UseKnitSubscriptionResult,
+  type UseKnitSubscriptionsResult,
+} from "./useKnitSubscriptions";
+export {
   useKnitSiteAdmin,
   type KnitPendingWiden,
   type UseKnitSiteAdminOptions,

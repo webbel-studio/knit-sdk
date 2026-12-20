@@ -32,13 +32,14 @@ import {
   DEFAULT_KNIT_LOCALE,
   DEFAULT_KNIT_MESSAGES,
   type KnitMessages,
-  type KnitMessagesOverride,
-  mergeKnitMessages,
+  type KnitMessagesInput,
+  resolveKnitMessages,
 } from "../messages";
 import { ModerationSignal } from "./moderationSignal";
 import { OwnerPanelHosts } from "./ownerPanelHosts";
 import { sessionKeyOf } from "./sessionKey";
 import { SpacesCache } from "./spacesCache";
+import { SubscriptionsCache } from "./subscriptionsCache";
 
 const OWNER_PANEL_TABS = ["settings", "moderation", "notifications", "members", "export"] as const;
 
@@ -57,6 +58,7 @@ export interface KnitOwnerPanelControls {
 interface KnitContextValue {
   store: KnitStore;
   spacesCache: SpacesCache;
+  subscriptionsCache: SubscriptionsCache;
   moderationSignal: ModerationSignal;
   ownerPanelHosts: OwnerPanelHosts;
   ownerPanel: KnitOwnerPanelControls;
@@ -68,6 +70,7 @@ interface KnitContextValue {
   locale: string;
   /** Has a value only when `locale` is set explicitly (used for the login popup language) */
   explicitLocale?: string;
+  serviceWorkerPath?: string;
   injectStyles: boolean;
   styleNonce?: string;
   ssrNonceInjectedRef: React.MutableRefObject<boolean>;
@@ -103,8 +106,12 @@ export interface KnitProviderProps {
   markdownEditor?: ComponentType<KnitMarkdownEditorProps>;
   /** Custom function that derives auto tags from post bodies, etc. */
   resolveAutoTags?: KnitAutoTagResolver;
-  /** Partial override dictionary for UI and error text (unset keys use the English defaults) */
-  messages?: KnitMessagesOverride;
+  /**
+   * UI and error text. Pass a partial override (unset keys keep the English defaults), or several
+   * laid over each other in order, later ones winning: a language pack, then your site's own
+   * wording (`[KNIT_MESSAGES_JA, siteMessages]`).
+   */
+  messages?: KnitMessagesInput;
   /**
    * Locale used for date formatting, etc. (default: "en-US").
    * When set, it is also used as the login popup language (otherwise the popup follows the reader's browser language).
@@ -123,6 +130,11 @@ export interface KnitProviderProps {
   theme?: KnitTheme;
   /** Nonce added to the auto-injected <style> in strict CSP (style-src 'nonce-...') environments */
   styleNonce?: string;
+  /**
+   * Path to the Service Worker file placed on the host site (e.g. "/knit-sw.js").
+   * Web Push options are shown only when this prop is provided.
+   */
+  serviceWorkerPath?: string;
   children: ReactNode;
 }
 
@@ -143,6 +155,7 @@ export function KnitProvider({
   injectStyles = true,
   theme = "auto",
   styleNonce,
+  serviceWorkerPath,
   children,
 }: KnitProviderProps) {
   const [store] = useState(
@@ -159,6 +172,7 @@ export function KnitProvider({
   );
 
   const [spacesCache] = useState(() => new SpacesCache(store.client));
+  const [subscriptionsCache] = useState(() => new SubscriptionsCache(store.client));
   const [moderationSignal] = useState(() => new ModerationSignal());
 
   // The Provider holds the owner panel's open/close state, so a button outside the toolbar can open the same panel
@@ -199,10 +213,17 @@ export function KnitProvider({
   const sessionKey = useSyncExternalStore(store.subscribe, getSessionKey, getSessionKey);
   const previousSessionKeyRef = useRef(sessionKey);
   useEffect(() => {
-    if (previousSessionKeyRef.current === sessionKey) return;
-    previousSessionKeyRef.current = sessionKey;
-    spacesCache.reset();
-  }, [sessionKey, spacesCache]);
+    const syncSessionCaches = () => {
+      const user = store.getState().user;
+      const nextKey = sessionKeyOf(user, Boolean(user?.canManageSite));
+      if (previousSessionKeyRef.current === nextKey) return;
+      previousSessionKeyRef.current = nextKey;
+      spacesCache.reset();
+      subscriptionsCache.reset();
+    };
+    syncSessionCaches();
+    return store.subscribe(syncSessionCaches);
+  }, [store, spacesCache, subscriptionsCache]);
 
   const onAuthChangeRef = useRef(onAuthChange);
   onAuthChangeRef.current = onAuthChange;
@@ -219,12 +240,16 @@ export function KnitProvider({
 
   const locale = explicitLocale ?? DEFAULT_KNIT_LOCALE;
   const ssrNonceInjectedRef = useRef(false);
-  const resolvedMessages = useMemo(() => mergeKnitMessages(messages), [messages]);
+  // An inline `[KNIT_MESSAGES_JA, siteMessages]` is a new array on every render: keep it while its
+  // layers stay the same, so the context does not change on every render
+  const stableMessages = useStableLayers(messages);
+  const resolvedMessages = useMemo(() => resolveKnitMessages(stableMessages), [stableMessages]);
 
   const contextValue = useMemo<KnitContextValue>(
     () => ({
       store,
       spacesCache,
+      subscriptionsCache,
       moderationSignal,
       ownerPanelHosts,
       ownerPanel,
@@ -235,6 +260,7 @@ export function KnitProvider({
       messages: resolvedMessages,
       locale,
       explicitLocale,
+      serviceWorkerPath,
       injectStyles,
       styleNonce,
       ssrNonceInjectedRef,
@@ -242,6 +268,7 @@ export function KnitProvider({
     [
       store,
       spacesCache,
+      subscriptionsCache,
       moderationSignal,
       ownerPanelHosts,
       ownerPanel,
@@ -252,6 +279,7 @@ export function KnitProvider({
       resolvedMessages,
       locale,
       explicitLocale,
+      serviceWorkerPath,
       injectStyles,
       styleNonce,
     ],
@@ -290,6 +318,21 @@ export function useOptionalKnitStyleConfig(): {
     styleNonce: ctx.styleNonce,
     ssrNonceInjectedRef: ctx.ssrNonceInjectedRef,
   };
+}
+
+/** Hook for the Service Worker path configured on KnitProvider (undefined if Web Push is not opted in) */
+export function useKnitServiceWorkerPath(): string | undefined {
+  return useContext(KnitContext)?.serviceWorkerPath;
+}
+
+/** Hook for the shared subscriptions cache */
+export function useKnitSubscriptionsCache(): SubscriptionsCache {
+  return useKnitContext().subscriptionsCache;
+}
+
+/** Hook for the optional shared subscriptions cache (returns null outside KnitProvider) */
+export function useOptionalKnitSubscriptionsCache(): SubscriptionsCache | null {
+  return useContext(KnitContext)?.subscriptionsCache ?? null;
 }
 
 export function useKnitClient() {
@@ -445,4 +488,25 @@ export function useIsOwnerPanelHost(): boolean {
   );
   useEffect(() => ownerPanelHosts.register(id), [ownerPanelHosts, id]);
   return hostId === id;
+}
+
+/**
+ * Returns the previous array while `value` is an array with the same items, else `value` itself.
+ * Uses the "adjust state while rendering" pattern rather than writing a ref during render.
+ */
+function useStableLayers<T>(value: T): T {
+  const [previous, setPrevious] = useState(value);
+  if (
+    previous !== value &&
+    !(
+      Array.isArray(previous) &&
+      Array.isArray(value) &&
+      previous.length === value.length &&
+      previous.every((item, i) => item === value[i])
+    )
+  ) {
+    setPrevious(value);
+    return value;
+  }
+  return previous;
 }

@@ -289,3 +289,30 @@ export function mergeEditorMessages(
     selectionActions: mergeDefined(base.selectionActions, overrides.selectionActions),
   };
 }
+
+/** One layer of `KnitEditorMessagesInput`. `false`, `null` and `undefined` are skipped. */
+export type KnitEditorMessagesLayer = KnitEditorMessagesOverride | false | null | undefined;
+
+/**
+ * What the editor's `messages` accepts: one set of overrides, or several laid over each other in
+ * order, later ones winning (`[KNIT_EDITOR_MESSAGES_JA, siteMessages]`).
+ */
+export type KnitEditorMessagesInput =
+  | KnitEditorMessagesOverride
+  | readonly KnitEditorMessagesLayer[];
+
+/** Resolves the editor's `messages` to a full set, laying each layer over the English defaults. */
+export function resolveEditorMessages(input?: KnitEditorMessagesInput): KnitEditorMessages {
+  if (!isEditorMessagesLayers(input)) return mergeEditorMessages(input);
+  let result = DEFAULT_KNIT_EDITOR_MESSAGES;
+  for (const layer of input) {
+    if (layer) result = mergeEditorMessages(layer, result);
+  }
+  return result;
+}
+
+function isEditorMessagesLayers(
+  input: KnitEditorMessagesInput | undefined,
+): input is readonly KnitEditorMessagesLayer[] {
+  return Array.isArray(input);
+}

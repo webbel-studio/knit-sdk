@@ -240,21 +240,47 @@ describe("notification hooks", () => {
         // First update succeeds; second fails
         if (!saved) {
           saved = true;
-          return json({ items: [], muted: { inApp: true, email: false } });
+          return json({
+            items: [
+              {
+                kind: "reply_to_post",
+                channel: "email",
+                default: false,
+                effective: true,
+                global: null,
+                site: true,
+              },
+            ],
+          });
         }
         return json({ code: "INTERNAL_SERVER_ERROR", message: "boom" }, 500);
       }
-      return json({ items: [], muted: { inApp: saved, email: false } });
+      return json({
+        items: [
+          {
+            kind: "reply_to_post",
+            channel: "email",
+            default: false,
+            effective: saved,
+            global: null,
+            site: saved ? true : null,
+          },
+        ],
+      });
     });
     const client = new KnitClient({ bffBasePath: "/api/knit", fetchImpl });
     function Probe() {
-      const { preferences, error, setSiteMuted } = useKnitNotificationPreferences();
+      const { preferences, error, setPreference } = useKnitNotificationPreferences();
+      const effective = preferences?.items[0]?.effective;
       return (
         <>
-          <button type="button" onClick={() => void setSiteMuted(true)}>
-            mute
+          <button
+            type="button"
+            onClick={() => void setPreference("reply_to_post", "email", true, "site")}
+          >
+            enable
           </button>
-          <p>inApp muted: {String(preferences?.muted.inApp)}</p>
+          <p>email enabled: {String(effective)}</p>
           <p>{error}</p>
         </>
       );
@@ -264,9 +290,11 @@ describe("notification hooks", () => {
         <Probe />
       </KnitProvider>,
     );
-    await view.findByText("inApp muted: false");
-    fireEvent.click(view.getByText("mute"));
+    await view.findByText("email enabled: false");
+    fireEvent.click(view.getByText("enable"));
+    await view.findByText("email enabled: true");
+    fireEvent.click(view.getByText("enable"));
     await view.findByText("Failed to update notifications.");
-    await view.findByText("inApp muted: true");
+    await view.findByText("email enabled: true");
   });
 });

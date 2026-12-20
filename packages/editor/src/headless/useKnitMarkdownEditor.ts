@@ -47,12 +47,13 @@ import {
   undoHistory,
   updateBlockRaw,
 } from "../core";
-import { type KnitEditorMessagesOverride, mergeEditorMessages } from "../messages";
+import { type KnitEditorMessagesInput, resolveEditorMessages } from "../messages";
 import {
   findOffsetForTargetX,
   getLineColumnAtOffset,
   measureTextareaCaret,
 } from "./caretNavigation";
+import { useStableLayers } from "./useStableLayers";
 
 export interface UploadedImageInfo {
   url: string;
@@ -78,7 +79,7 @@ export interface UseKnitMarkdownEditorOptions {
   /** Called to open the image picker from slash commands such as `/image` */
   onRequestImagePicker?: () => void;
   /** Overrides for UI and slash command text */
-  messages?: KnitEditorMessagesOverride;
+  messages?: KnitEditorMessagesInput;
 }
 
 export interface BlockRange {
@@ -223,7 +224,8 @@ export function useKnitMarkdownEditor({
   onRequestImagePicker,
   messages,
 }: UseKnitMarkdownEditorOptions): UseKnitMarkdownEditorResult {
-  const resolvedMessages = useMemo(() => mergeEditorMessages(messages), [messages]);
+  const stableMessages = useStableLayers(messages);
+  const resolvedMessages = useMemo(() => resolveEditorMessages(stableMessages), [stableMessages]);
   const slashCommandItems = useMemo<SlashCommandItem[]>(
     () =>
       KNIT_SLASH_COMMANDS.map((base) => {

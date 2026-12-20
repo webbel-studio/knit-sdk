@@ -1,13 +1,15 @@
 "use client";
 
-import type { KnitSpaceKey } from "@webbel/knit-core";
+import type { KnitSpaceKey, KnitSubscriber } from "@webbel/knit-core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type KnitOwnerPanelTab,
   useIsOwnerPanelHost,
+  useKnitClient,
   useKnitMessages,
   useKnitOwnerPanel,
   useKnitSession,
+  useKnitSite,
   useKnitSpaces,
 } from "../context/KnitProvider";
 import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
@@ -28,9 +30,51 @@ export { KnitOwnerModeration, type KnitOwnerModerationProps } from "./KnitOwnerM
  */
 export function KnitOwnerSettings({ onToast }: { onToast?: (message: string) => void }) {
   const m = useKnitMessages();
+  const client = useKnitClient();
+  const site = useKnitSite();
   const { spaces } = useKnitSpaces();
-  const { error } = useSiteAdminContext();
-  const { nonPublicSpaces } = useKnitPlanFeatures();
+  const { error, isSavingSiteSettings, updateSiteSettings } = useSiteAdminContext();
+  const { nonPublicSpaces, subscriptions: subscriptionsFeature } = useKnitPlanFeatures();
+  const [subscribers, setSubscribers] = useState<KnitSubscriber[] | null>(null);
+  const [subscribersTotal, setSubscribersTotal] = useState<number>(0);
+  const subSeqRef = useRef(0);
+
+  const refreshSubscribers = useCallback(async () => {
+    if (!subscriptionsFeature) return;
+    const seq = ++subSeqRef.current;
+    try {
+      const res = await client.listAdminSubscribers("site");
+      if (seq !== subSeqRef.current) return;
+      setSubscribers(Array.isArray(res?.subscribers) ? res.subscribers : []);
+      setSubscribersTotal(typeof res?.count === "number" ? res.count : 0);
+    } catch {
+      if (seq !== subSeqRef.current) return;
+      setSubscribers([]);
+    }
+  }, [client, subscriptionsFeature]);
+
+  useEffect(() => {
+    void refreshSubscribers();
+  }, [refreshSubscribers]);
+
+  const siteSubs = site?.subscriptions;
+  const toggleSiteSub = (
+    field:
+      | "allowSiteSubscription"
+      | "allowSpaceSubscription"
+      | "allowOwnPostSubscription"
+      | "allowOtherPostSubscription",
+    checked: boolean,
+  ) => {
+    void updateSiteSettings({ [field]: checked }).then((ok) => {
+      if (ok) {
+        onToast?.(m.ownerPanel.toastSiteSaved);
+        if (field === "allowSiteSubscription") {
+          void refreshSubscribers();
+        }
+      }
+    });
+  };
 
   return (
     <div className="knit-owner-settings">
@@ -57,6 +101,83 @@ export function KnitOwnerSettings({ onToast }: { onToast?: (message: string) => 
             />
           ))
         )}
+      </section>
+
+      <section className="knit-owner-section">
+        <h4 className="knit-owner-section-title">{m.ownerPanel.subscriptionsHeading}</h4>
+        <p className="knit-muted">{m.ownerPanel.subscriptionsHint}</p>
+        {subscriptionsFeature ? null : (
+          <KnitUpgradeNotice>{m.upgrade.subscriptionsBody}</KnitUpgradeNotice>
+        )}
+        <div className="knit-owner-sub-toggles">
+          <label className="knit-owner-field knit-owner-field-check">
+            <input
+              type="checkbox"
+              checked={siteSubs?.allowSite ?? true}
+              disabled={!subscriptionsFeature || isSavingSiteSettings}
+              onChange={(e) => toggleSiteSub("allowSiteSubscription", e.target.checked)}
+            />
+            <span>{m.ownerPanel.allowSiteSubscriptionLabel}</span>
+          </label>
+          <label className="knit-owner-field knit-owner-field-check">
+            <input
+              type="checkbox"
+              checked={siteSubs?.allowSpace ?? true}
+              disabled={!subscriptionsFeature || isSavingSiteSettings}
+              onChange={(e) => toggleSiteSub("allowSpaceSubscription", e.target.checked)}
+            />
+            <span>{m.ownerPanel.allowSpaceSubscriptionLabel}</span>
+          </label>
+          <label className="knit-owner-field knit-owner-field-check">
+            <input
+              type="checkbox"
+              checked={siteSubs?.allowOwnPost ?? true}
+              disabled={!subscriptionsFeature || isSavingSiteSettings}
+              onChange={(e) => toggleSiteSub("allowOwnPostSubscription", e.target.checked)}
+            />
+            <span>{m.ownerPanel.allowOwnPostSubscriptionLabel}</span>
+          </label>
+          <label className="knit-owner-field knit-owner-field-check">
+            <input
+              type="checkbox"
+              checked={siteSubs?.allowOtherPost ?? true}
+              disabled={!subscriptionsFeature || isSavingSiteSettings}
+              onChange={(e) => toggleSiteSub("allowOtherPostSubscription", e.target.checked)}
+            />
+            <span>{m.ownerPanel.allowOtherPostSubscriptionLabel}</span>
+          </label>
+        </div>
+        {subscriptionsFeature ? (
+          <p className="knit-muted knit-sub-notice">{m.ownerPanel.subscriptionDisableHint}</p>
+        ) : null}
+
+        {subscriptionsFeature ? (
+          <div className="knit-owner-subscribers">
+            <h5 className="knit-owner-subsection-title">
+              {m.ownerPanel.subscribersHeading}
+              {subscribers !== null ? ` (${m.ownerPanel.subscribersCount(subscribersTotal)})` : ""}
+            </h5>
+            {subscribers === null ? (
+              <p className="knit-muted">{m.ownerPanel.subscribersLoading}</p>
+            ) : subscribers.length === 0 ? (
+              <p className="knit-muted">{m.ownerPanel.subscribersEmpty}</p>
+            ) : (
+              <ul className="knit-owner-subscribers-list">
+                {subscribers.map((sub) => (
+                  <li key={sub.userId} className="knit-owner-subscriber-item">
+                    <span className="knit-owner-subscriber-user">
+                      {sub.image ? (
+                        <img src={sub.image} alt="" className="knit-avatar knit-avatar-sm" />
+                      ) : null}
+                      <span>{sub.name}</span>
+                    </span>
+                    {sub.handle ? <span className="knit-muted">@{sub.handle}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
       </section>
     </div>
   );

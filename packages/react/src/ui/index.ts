@@ -66,4 +66,10 @@ export {
   KnitNotificationSettings as NotificationSettings,
   type KnitNotificationSettingsProps as NotificationSettingsProps,
 } from "../components/KnitNotificationSettings";
+export {
+  KnitSubscriptionButton as SubscriptionButton,
+  KnitSubscriptionList as SubscriptionList,
+} from "../components/KnitSubscriptions";
+export type { SubscriptionButtonProps } from "../primitives/SubscriptionButton";
+export type { SubscriptionListProps } from "../primitives/SubscriptionList";
 export type { KnitButtonLabel, KnitCountLabel, KnitLabel } from "../utils/labels";

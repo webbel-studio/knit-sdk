@@ -33,6 +33,7 @@ import {
   useKnitSession,
   useKnitSite,
   useKnitSpaces,
+  useOptionalKnitSubscriptionsCache,
 } from "../context/KnitProvider";
 import { resolveKnitErrorMessage } from "../utils/errors";
 import { useExclusiveRun } from "./useExclusiveRun";
@@ -254,6 +255,7 @@ export function useKnitComposer<
   onSaved,
 }: UseKnitComposerOptions<S, P, K> = {}): UseKnitComposerResult<K> {
   const client = useKnitClient();
+  const subscriptionsCache = useOptionalKnitSubscriptionsCache();
   const { isAuthenticated, isAuthenticating, user, canManageSite, can } = useKnitSession();
   const canAuthor = can("content");
   const { login } = useKnitAuth();
@@ -787,6 +789,9 @@ export function useKnitComposer<
 
         if (savedPost) {
           onSaved?.(savedPost);
+          if (savedPost.status === "published") {
+            void subscriptionsCache?.refreshIfLoaded();
+          }
         }
         if (isEditMode && savedPost) {
           // From here on, use the post the server returned as the baseline (so stale values are not resent and others' changes are not reverted)
@@ -865,6 +870,7 @@ export function useKnitComposer<
       title,
       user?.isBlocked,
       planLocked,
+      subscriptionsCache,
       usesTags,
     ],
   );

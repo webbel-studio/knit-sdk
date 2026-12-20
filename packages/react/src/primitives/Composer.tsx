@@ -11,6 +11,7 @@ import {
   type KnitSpaceKey,
 } from "@webbel/knit-core";
 import {
+  type KnitEditorMessages,
   KnitMarkdownEditor,
   type KnitMarkdownEditorProps,
   mergeEditorMessages,
@@ -41,6 +42,7 @@ import {
   type UseKnitComposerResult,
   useKnitComposer,
 } from "../hooks/useKnitComposer";
+import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
 
 export interface ComposerContextValue extends UseKnitComposerResult {
   onCancel?: () => void;
@@ -164,10 +166,14 @@ function ComposerEditor({
   const { body, setBody, isSubmitting, isAuthenticated, uploadInlineImages } = useComposerContext();
   const { markdownEditor, markdownComponents } = useKnitCustomization();
   const { editor: editorMessages } = useKnitMessages();
-  const mergedEditorMessages = useMemo(
-    () => (rest.messages ? mergeEditorMessages(rest.messages, editorMessages) : editorMessages),
-    [rest.messages, editorMessages],
-  );
+  const mergedEditorMessages = useMemo(() => {
+    // Local messages (one override or layers) go over KnitProvider's messages.editor
+    const layers = Array.isArray(rest.messages) ? rest.messages : [rest.messages];
+    return layers.reduce<KnitEditorMessages>(
+      (acc, layer) => (layer ? mergeEditorMessages(layer, acc) : acc),
+      editorMessages,
+    );
+  }, [rest.messages, editorMessages]);
   const styleConfig = useOptionalKnitStyleConfig();
   const MarkdownEditorComponent = markdownEditor ?? KnitMarkdownEditor;
 
@@ -334,6 +340,7 @@ export type ComposerReplyPolicySelectProps = Omit<
 /** Choose how the root post accepts replies (none, publish immediately, publish after approval) */
 function ComposerReplyPolicySelect({ disabled, ...rest }: ComposerReplyPolicySelectProps) {
   const { replyPolicy, setReplyPolicy, isSubmitting } = useComposerContext();
+  const { approvalReplyPolicy } = useKnitPlanFeatures();
   const m = useKnitMessages();
   return (
     <select
@@ -342,11 +349,16 @@ function ComposerReplyPolicySelect({ disabled, ...rest }: ComposerReplyPolicySel
       onChange={(e) => setReplyPolicy(e.target.value as KnitReplyPolicy)}
       disabled={disabled ?? isSubmitting}
     >
-      {KNIT_REPLY_POLICIES.map((policy) => (
-        <option key={policy} value={policy}>
-          {m.postEditor.replyPolicies[policy]}
-        </option>
-      ))}
+      {KNIT_REPLY_POLICIES.map((policy) => {
+        const locked = !approvalReplyPolicy && policy === "approval" && policy !== replyPolicy;
+        return (
+          <option key={policy} value={policy} disabled={locked}>
+            {locked
+              ? m.upgrade.lockedOption(m.postEditor.replyPolicies[policy])
+              : m.postEditor.replyPolicies[policy]}
+          </option>
+        );
+      })}
     </select>
   );
 }

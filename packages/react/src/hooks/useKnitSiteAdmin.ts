@@ -6,10 +6,12 @@ import {
   type KnitSpaceKey,
   type KnitSpaceLockedMode,
   type KnitSpaceReadableBy,
+  type KnitUpdateSiteSettingsInput,
   type KnitUpdateSpaceSettingsInput,
 } from "@webbel/knit-core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  useKnitAuth,
   useKnitClient,
   useKnitMessages,
   useKnitModerationSignal,
@@ -56,9 +58,11 @@ export interface UseKnitSiteAdminResult {
   adminBackdoorOpen: boolean;
   setAdminBackdoorOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isExporting: boolean;
+  isSavingSiteSettings: boolean;
   /** Key of the space whose settings (default reply policy, reply depth) are being saved */
   savingSpaceKey: KnitSpaceKey | null;
   error: string | null;
+  updateSiteSettings: (input: KnitUpdateSiteSettingsInput) => Promise<boolean>;
   /** Change space settings. Creating and deleting spaces and the post shape are Console only */
   updateSpaceSettings: (
     spaceKey: KnitSpaceKey,
@@ -70,6 +74,7 @@ export interface UseKnitSiteAdminResult {
 export function useKnitSiteAdmin(options: UseKnitSiteAdminOptions = {}): UseKnitSiteAdminResult {
   const { enableAdminShortcut = false } = options;
   const client = useKnitClient();
+  const { refresh } = useKnitAuth();
   const { canManageSite } = useKnitSession();
   const { upsertSpace } = useKnitSpaces({ enabled: false });
   const { version: moderationVersion } = useKnitModerationSignal();
@@ -79,6 +84,7 @@ export function useKnitSiteAdmin(options: UseKnitSiteAdminOptions = {}): UseKnit
   const [openReportsCount, setOpenReportsCount] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
   const [savingSpaceKey, setSavingSpaceKey] = useState<KnitSpaceKey | null>(null);
+  const [isSavingSiteSettings, setIsSavingSiteSettings] = useState(false);
   const [pendingWiden, setPendingWiden] = useState<KnitPendingWiden | null>(null);
   const [adminBackdoorOpen, setAdminBackdoorOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -148,6 +154,7 @@ export function useKnitSiteAdmin(options: UseKnitSiteAdminOptions = {}): UseKnit
   });
 
   const spaceSettingsGuard = useExclusiveRun();
+  const siteSettingsGuard = useExclusiveRun();
   const exportGuard = useExclusiveRun();
 
   const updateSpaceSettings = useCallback(
@@ -231,6 +238,28 @@ export function useKnitSiteAdmin(options: UseKnitSiteAdminOptions = {}): UseKnit
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [enableAdminShortcut]);
 
+  const updateSiteSettings = useCallback(
+    async (input: KnitUpdateSiteSettingsInput): Promise<boolean> => {
+      if (!siteSettingsGuard.enter()) return false;
+      setIsSavingSiteSettings(true);
+      setError(null);
+      try {
+        await client.updateSiteSettings(input);
+        await refresh();
+        return true;
+      } catch (err) {
+        setError(
+          resolveKnitErrorMessage(err, messages, { fallback: errors.siteSettingsUpdateFailed }),
+        );
+        return false;
+      } finally {
+        setIsSavingSiteSettings(false);
+        siteSettingsGuard.leave();
+      }
+    },
+    [client, errors, messages, refresh, siteSettingsGuard],
+  );
+
   const exportData = useCallback(async (): Promise<KnitExportPayload | null> => {
     if (!exportGuard.enter()) return null;
     setIsExporting(true);
@@ -259,8 +288,10 @@ export function useKnitSiteAdmin(options: UseKnitSiteAdminOptions = {}): UseKnit
     adminBackdoorOpen,
     setAdminBackdoorOpen,
     isExporting,
+    isSavingSiteSettings,
     savingSpaceKey,
     error,
+    updateSiteSettings,
     updateSpaceSettings,
     exportData,
   };

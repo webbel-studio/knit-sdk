@@ -511,7 +511,6 @@ export const SAMPLE_NOTIFICATION_PREFERENCES: KnitNotificationPreferencesRespons
       return { kind, channel, default: value, effective: value, global: null, site: null };
     }),
   ),
-  muted: { inApp: false, email: false },
 };
 
 export interface MockKnitApiOptions {
@@ -640,21 +639,14 @@ function createStatefulMockHandler(options: MockKnitApiOptions): MockFetchHandle
         enabled: boolean | null;
         scope: "site" | "global";
       };
-      if (input.kind === "all") {
-        notificationPrefs = {
-          ...notificationPrefs,
-          muted: { ...notificationPrefs.muted, [input.channel]: input.enabled === false },
-        };
-      } else {
-        notificationPrefs = {
-          ...notificationPrefs,
-          items: notificationPrefs.items.map((p) => {
-            if (p.kind !== input.kind || p.channel !== input.channel) return p;
-            const next = { ...p, [input.scope]: input.enabled };
-            return { ...next, effective: next.site ?? next.global ?? next.default };
-          }),
-        };
-      }
+      notificationPrefs = {
+        ...notificationPrefs,
+        items: notificationPrefs.items.map((p) => {
+          if (p.kind !== input.kind || p.channel !== input.channel) return p;
+          const next = { ...p, [input.scope]: input.enabled };
+          return { ...next, effective: next.site ?? next.global ?? next.default };
+        }),
+      };
       return jsonResponse(notificationPrefs);
     }
 
