@@ -19,12 +19,25 @@ function LoginProbe() {
   return null;
 }
 
-/** Returns the ui_locales query param from the popup URL (mocks window.open to return null as if blocked) */
+/** Returns the ui_locales query param from the URL passed to popup.location.replace (closes the mock popup immediately to end login with LOGIN_CANCELLED) */
 async function popupUiLocales(
   locale: string | undefined,
   options?: Parameters<ReturnType<typeof useKnitAuth>["login"]>[0],
 ) {
-  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  const urls: URL[] = [];
+  vi.spyOn(window, "open").mockImplementation(() => {
+    const popup = {
+      closed: false,
+      close: vi.fn(),
+      location: {
+        replace: vi.fn((href: string) => {
+          urls.push(new URL(href));
+          popup.closed = true;
+        }),
+      },
+    };
+    return popup as unknown as Window;
+  });
   render(
     <KnitProvider
       publishableKey="pk_test"
@@ -37,10 +50,9 @@ async function popupUiLocales(
     </KnitProvider>,
   );
   await act(async () => {
-    await login?.(options).catch(() => undefined);
+    await expect(login?.(options)).rejects.toMatchObject({ code: "LOGIN_CANCELLED" });
   });
-  const url = new URL(String(open.mock.calls[0]?.[0]));
-  return url.searchParams.get("ui_locales");
+  return urls[0]?.searchParams.get("ui_locales");
 }
 
 describe("useKnitAuth().login popup language", () => {

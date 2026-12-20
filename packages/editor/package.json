@@ -1,6 +1,6 @@
 {
   "name": "@webbel/knit-editor",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Markdown editor components and headless primitives for Knit.",
   "license": "MIT",
   "homepage": "https://knit.webbel.net/docs",
