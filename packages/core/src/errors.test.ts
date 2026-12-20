@@ -82,15 +82,31 @@ describe("KnitError", () => {
   });
 
   it("adds ui_locales to the popup URL only when a locale is given", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const urls: URL[] = [];
+    vi.spyOn(window, "open").mockImplementation(() => {
+      const popup = {
+        closed: false,
+        close: vi.fn(),
+        location: {
+          replace: vi.fn((href: string) => {
+            urls.push(new URL(href));
+            popup.closed = true;
+          }),
+        },
+      };
+      return popup as unknown as Window;
+    });
     const store = new KnitStore({
       publishableKey: "pk_dev_123",
       apiUrl: "https://api.knit.example",
       tokenStorage: null,
     });
-    await store.loginWithPopup({ locale: " ja-JP " }).catch(() => undefined);
-    await store.loginWithPopup().catch(() => undefined);
-    const urls = open.mock.calls.map((call) => new URL(String(call[0])));
+    await expect(store.loginWithPopup({ locale: " ja-JP " })).rejects.toMatchObject({
+      code: "LOGIN_CANCELLED",
+    });
+    await expect(store.loginWithPopup()).rejects.toMatchObject({
+      code: "LOGIN_CANCELLED",
+    });
     expect(urls[0]?.searchParams.get("ui_locales")).toBe("ja-JP");
     expect(urls[1]?.searchParams.has("ui_locales")).toBe(false);
   });

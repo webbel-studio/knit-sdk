@@ -18,6 +18,26 @@ function errorCodeOf(err: unknown): string | null {
   return err instanceof KnitError ? err.code : null;
 }
 
+function openBlankPopup(): Window | null {
+  const width = 460;
+  const height = 620;
+  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
+  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
+  return window.open(
+    "about:blank",
+    "knit-auth-popup",
+    `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`,
+  );
+}
+
+function closePopupQuietly(popup: Window | null): void {
+  try {
+    if (popup && !popup.closed) popup.close();
+  } catch {
+    // Ignore errors when closing a popup that may already be closed or restricted
+  }
+}
+
 export interface KnitStoreConfig {
   /** Publishable site key (pk_...) */
   publishableKey: string;
@@ -140,9 +160,21 @@ export class KnitStore {
       throw new KnitError("AUTH_IN_PROGRESS", "A login is already in progress.");
     }
 
-    this.setState({ isAuthenticating: true, error: null, errorCode: null });
+    let popup: Window | null = null;
 
     try {
+      // Open synchronously before the first await so iOS Safari treats it as a user gesture
+      popup = openBlankPopup();
+      this.setState({ isAuthenticating: true, error: null, errorCode: null });
+
+      const popupWindow = popup;
+      if (!popupWindow) {
+        throw new KnitError(
+          "POPUP_BLOCKED",
+          "The login popup was blocked. Allow popups for this site and try again.",
+        );
+      }
+
       const pkce = await generatePkcePair();
       const state = generateRandomBase64Url(24);
       const origin = window.location.origin;
@@ -171,22 +203,8 @@ export class KnitStore {
         popupUrl.searchParams.set("ui_locales", locale);
       }
 
-      const width = 460;
-      const height = 620;
-      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
-      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
-
-      const popup = window.open(
-        popupUrl.toString(),
-        "knit-auth-popup",
-        `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`,
-      );
-
-      if (!popup) {
-        throw new KnitError(
-          "POPUP_BLOCKED",
-          "The login popup was blocked. Allow popups for this site and try again.",
-        );
+      if (popupWindow.closed) {
+        throw new KnitError("LOGIN_CANCELLED", "Login was cancelled.");
       }
 
       const { code } = await new Promise<{ code: string }>((resolve, reject) => {
@@ -205,8 +223,8 @@ export class KnitStore {
           // A message arriving late from a closed popup may have a null source. In that case,
           // accept only messages whose unguessable state matches while the popup is closed (the origin is checked above)
           const sourceUnknown = event.source === null;
-          if (!sourceUnknown && event.source !== popup) return;
-          if (sourceUnknown && !popup.closed) return;
+          if (!sourceUnknown && event.source !== popupWindow) return;
+          if (sourceUnknown && !popupWindow.closed) return;
           const payload = event.data as
             | { type?: string; code?: string; state?: string; error?: string }
             | undefined;
@@ -217,7 +235,7 @@ export class KnitStore {
           cleanup();
           // The popup waits for us to close it after sending its result
           try {
-            if (!popup.closed) popup.close();
+            if (!popupWindow.closed) popupWindow.close();
           } catch {
             // Even if we cannot close it, the popup closes itself
           }
@@ -241,7 +259,7 @@ export class KnitStore {
         // After sending its result the popup is closed by us (we close it after receiving, so it can be told apart from a manual close).
         // To avoid dropping a message from an old popup that closes itself right after sending, wait a little after seeing it closed
         const pollTimer = window.setInterval(() => {
-          if (popup.closed && !settled && closeGraceTimer === undefined) {
+          if (popupWindow.closed && !settled && closeGraceTimer === undefined) {
             window.clearInterval(pollTimer);
             closeGraceTimer = window.setTimeout(() => {
               if (settled) return;
@@ -256,12 +274,21 @@ export class KnitStore {
           if (!settled) {
             settled = true;
             cleanup();
-            if (!popup.closed) popup.close();
+            if (!popupWindow.closed) popupWindow.close();
             reject(new KnitError("LOGIN_TIMEOUT", "Login timed out. Please try again."));
           }
         }, POPUP_TIMEOUT_MS);
 
         window.addEventListener("message", onMessage);
+
+        // Navigate after registering listeners so an immediate postMessage is not missed
+        try {
+          popupWindow.location.replace(popupUrl.toString());
+        } catch (err) {
+          settled = true;
+          cleanup();
+          reject(err);
+        }
       });
 
       const exchanged = await this.client.exchangeAuthCode({
@@ -283,6 +310,7 @@ export class KnitStore {
       await this.refresh();
       return exchanged.user;
     } catch (err) {
+      closePopupQuietly(popup);
       const message = err instanceof Error ? err.message : "Login failed.";
       this.setState({ isAuthenticating: false, error: message, errorCode: errorCodeOf(err) });
       throw err;

@@ -1,6 +1,6 @@
 {
   "name": "@webbel/knit-react",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "React and Next.js SDK, headless primitives, and default UI for Knit.",
   "license": "MIT",
   "homepage": "https://knit.webbel.net/docs",
@@ -58,8 +58,8 @@
     "test:sb": "vitest run --config vitest.storybook.config.ts"
   },
   "dependencies": {
-    "@webbel/knit-core": "^0.1.4",
-    "@webbel/knit-editor": "^0.1.4",
+    "@webbel/knit-core": "^0.1.5",
+    "@webbel/knit-editor": "^0.1.5",
     "clsx": "^2.1.1",
     "hast-util-to-jsx-runtime": "^2.3.5",
     "rehype-sanitize": "^6.0.0",

@@ -1,4 +1,4 @@
-export const KNIT_VERSION = "0.1.4";
+export const KNIT_VERSION = "0.1.5";
 export * from "./types";
 export * from "./capabilities";
 export * from "./pkce";
