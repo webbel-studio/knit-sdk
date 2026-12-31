@@ -6,7 +6,9 @@
 
 - [ ] `@webbel/knit-core`
 - [ ] `@webbel/knit-editor`
+- [ ] `@webbel/knit-ui-shared`
 - [ ] `@webbel/knit-react`
+- [ ] `@webbel/knit-solid`
 - [ ] `@webbel/knit-cli`
 
 ## Checklist

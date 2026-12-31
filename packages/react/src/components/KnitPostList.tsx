@@ -11,7 +11,17 @@ import {
   type KnitUserProfile,
   normalizeCollection,
 } from "@webbel/knit-core";
-import { type ReactNode, Suspense, lazy, useCallback, useEffect, useState } from "react";
+import {
+  DEFAULT_EXCERPT_LENGTH,
+  cn,
+  formatDate,
+  getInitials,
+  normalizeExcerptLength,
+  resolvePostHref,
+  summarizeMarkdown,
+  truncateExcerpt,
+} from "@webbel/knit-ui-shared";
+import { type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import {
   useKnitCustomization,
   useKnitLocale,
@@ -28,8 +38,6 @@ import { OwnerPanel } from "../primitives/OwnerPanel";
 import { PostList, usePostListContext } from "../primitives/PostList";
 import { SiteAdmin, useSiteAdminContext } from "../primitives/SiteAdmin";
 import { SubscriptionButton } from "../primitives/SubscriptionButton";
-import { cn } from "../utils/cn";
-import { formatDate, getInitials, resolvePostHref } from "../utils/format";
 import { type KnitLabel, isHiddenLabel, resolveButtonLabel, resolveLabel } from "../utils/labels";
 import { KnitActionMenu } from "./KnitActionMenu";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
@@ -41,7 +49,9 @@ import { KnitPoweredBy } from "./KnitPoweredBy";
 import { KnitSpaceWritePaused } from "./KnitSpaceWritePaused";
 import {
   type KnitEmptyStateProps,
+  type KnitPostBodyDisplay,
   type KnitPostCardProps,
+  type KnitPostEditorFieldProps,
   type KnitUIComponents,
   useKnitUIComponents,
 } from "./customization";
@@ -76,6 +86,11 @@ function formatSubCollectionLabel(
   return collection;
 }
 
+/** An image written in the body, in the shape `onImageClick` takes */
+function toBodyImageAttachment(src: string, alt?: string): KnitAttachment {
+  return { id: src, key: src, url: src, contentType: "image/png", size: 0, alt };
+}
+
 export function KnitPostCard({
   post,
   postHref,
@@ -91,6 +106,8 @@ export function KnitPostCard({
   showReadMore = true,
   showCommentCount = false,
   linkCommentCount = false,
+  bodyDisplay = "full",
+  excerptLength = DEFAULT_EXCERPT_LENGTH,
 }: KnitPostCardProps) {
   const m = useKnitMessages();
   const locale = useKnitLocale();
@@ -100,6 +117,23 @@ export function KnitPostCard({
     !post.locked &&
     post.collection &&
     post.collection !== DEFAULT_KNIT_COLLECTION;
+  // A locked post has no body: nothing is ever derived from it
+  const isExcerpt = bodyDisplay === "excerpt" && !post.locked;
+  const adminExcerpt = post.excerpt?.trim();
+  // The body is parsed only for what the card lacks: the text (no admin excerpt) or an image (no attachments)
+  const needsSummary = isExcerpt && (!adminExcerpt || post.attachments.length === 0);
+  const maxLength = normalizeExcerptLength(excerptLength);
+  const summary = useMemo(
+    () => (needsSummary ? summarizeMarkdown(post.body, maxLength) : null),
+    [needsSummary, post.body, maxLength],
+  );
+  const excerptText = isExcerpt
+    ? adminExcerpt
+      ? truncateExcerpt(adminExcerpt, maxLength)
+      : summary?.text
+    : undefined;
+  // Attachments already give the card an image
+  const leadImage = post.attachments.length === 0 ? summary?.image : undefined;
 
   return (
     <>
@@ -194,22 +228,29 @@ export function KnitPostCard({
             </p>
             {post.excerpt ? <p className="knit-post-excerpt">{post.excerpt}</p> : null}
           </div>
+        ) : isExcerpt ? (
+          excerptText ? (
+            <p className="knit-post-excerpt">{excerptText}</p>
+          ) : null
         ) : (
           <KnitMarkdown
             content={post.body}
             components={markdownComponents}
-            onImageClick={(src, alt) =>
-              onImageClick?.({
-                id: src,
-                key: src,
-                url: src,
-                contentType: "image/png",
-                size: 0,
-                alt,
-              })
-            }
+            onImageClick={(src, alt) => onImageClick?.(toBodyImageAttachment(src, alt))}
           />
         )}
+
+        {leadImage ? (
+          <div className="knit-attachments-grid knit-attachments-single">
+            <button
+              type="button"
+              className="knit-attachment-item"
+              onClick={() => onImageClick?.(toBodyImageAttachment(leadImage.url, leadImage.alt))}
+            >
+              <img src={leadImage.url} alt={leadImage.alt ?? ""} loading="lazy" />
+            </button>
+          </div>
+        ) : null}
 
         {!post.locked && post.attachments.length > 0 ? (
           <div
@@ -264,7 +305,7 @@ export function KnitPostCard({
         ) : null}
 
         <footer className="knit-post-footer">
-          {showReadMore && postHref ? (
+          {postHref && (showReadMore || (isExcerpt && !post.title)) ? (
             <a href={postHref} className="knit-post-permalink">
               {m.postList.viewDetail}
             </a>
@@ -351,17 +392,37 @@ export interface KnitPostListProps {
   getPostHref?: (slug: string) => string;
   /** Whether to show the auth and owner management toolbar (default: true) */
   showToolbar?: boolean;
-  /** Whether each card shows a "Read more" link to the post page (default: true). The title still links there */
+  /**
+   * Whether each card shows a "Read more" link to the post page (default: true). The title still links there.
+   * With `bodyDisplay="excerpt"`, posts without a title show the link even when this is `false`
+   */
   showReadMore?: boolean;
+  /**
+   * `"full"` (default) shows whole bodies, `"excerpt"` short plain-text excerpts. With `"excerpt"`, also pass
+   * `postBasePath` or `getPostHref`, or readers cannot reach the full text. It changes the display only:
+   * the body is still in the list data (and in the HTML if you pass `initialPosts`)
+   */
+  bodyDisplay?: KnitPostBodyDisplay;
+  /**
+   * Longest excerpt shown with `bodyDisplay="excerpt"` (default: 160), in code points, ellipsis included.
+   * Applies to admin-written and body-built excerpts. Ignored in `"full"` mode. A value that is not a finite
+   * number of 1 or more falls back to 160; fractions are floored. Locked posts are unaffected
+   */
+  excerptLength?: number;
   /** Whether each card shows its comment count (default: false) */
   showCommentCount?: boolean;
   /** Makes the comment count a link to the comments on the post page (default: false). Needs `showCommentCount` */
   linkCommentCount?: boolean;
   pageSize?: number;
-  /** Show the subscribe button in the toolbar (default: true) */
+  /** Show the subscribe (update notifications) button in the toolbar (default: false) */
   showSubscribe?: boolean;
   /** Overrides parts of this list (`PostCard`, `EmptyState`, `PostEditor`). Takes precedence over `UIProvider`. */
   components?: Pick<KnitUIComponents, "PostCard" | "EmptyState" | "PostEditor">;
+  /**
+   * Field visibility, preset values and the draft button for the editor this list opens
+   * (new posts and edits). Forwarded to the default or custom `PostEditor`
+   */
+  postEditorProps?: KnitPostEditorFieldProps;
   className?: string;
   /**
    * Heading in the toolbar, shown only while no one is signed in (a signed-in reader sees their
@@ -389,9 +450,12 @@ function PostListInner({
   showToolbar,
   showSubscribe,
   showReadMore,
+  bodyDisplay,
+  excerptLength,
   showCommentCount,
   linkCommentCount,
   components: componentsProp,
+  postEditorProps,
   className,
   title,
   newPost,
@@ -404,9 +468,12 @@ function PostListInner({
   showToolbar: boolean;
   showSubscribe: boolean;
   showReadMore: boolean;
+  bodyDisplay: KnitPostBodyDisplay;
+  excerptLength: number;
   showCommentCount: boolean;
   linkCommentCount: boolean;
   components?: Pick<KnitUIComponents, "PostCard" | "EmptyState" | "PostEditor">;
+  postEditorProps?: KnitPostEditorFieldProps;
   className?: string;
 } & PostListTexts) {
   const site = useKnitSite();
@@ -558,7 +625,7 @@ function PostListInner({
                       <span>{getInitials(user.name)}</span>
                     )}
                   </span>
-                  <strong>{user.name}</strong>
+                  <span>{user.name}</span>
                   {isOwner ? <span className="knit-badge-owner">Owner</span> : null}
                 </button>
               ) : isHiddenLabel(titleLabel) ? null : (
@@ -701,6 +768,7 @@ function PostListInner({
             <KnitLazyBoundary onClose={() => setShowComposer(false)}>
               <Suspense fallback={null}>
                 <PostEditorComponent
+                  {...postEditorProps}
                   space={space}
                   lockedCollection={fixedCollection ?? undefined}
                   collectionPrefix={normalizedPrefix ?? undefined}
@@ -736,6 +804,7 @@ function PostListInner({
                   <KnitLazyBoundary key={post.id} onClose={() => setEditingPost(null)}>
                     <Suspense fallback={null}>
                       <PostEditorComponent
+                        {...postEditorProps}
                         space={space}
                         initialPost={post}
                         lockedCollection={fixedCollection ?? undefined}
@@ -757,6 +826,8 @@ function PostListInner({
                     isOwner={isOwner}
                     showCollection={!fixedCollection}
                     showReadMore={showReadMore}
+                    bodyDisplay={bodyDisplay}
+                    excerptLength={excerptLength}
                     showCommentCount={showCommentCount}
                     linkCommentCount={linkCommentCount}
                     // A blocked reader can delete their own posts but not edit them (the API returns 403 USER_BLOCKED)
@@ -860,12 +931,15 @@ export function KnitPostList({
   postBasePath,
   getPostHref,
   showToolbar = true,
-  showSubscribe = true,
+  showSubscribe = false,
   showReadMore = true,
+  bodyDisplay = "full",
+  excerptLength = DEFAULT_EXCERPT_LENGTH,
   showCommentCount = false,
   linkCommentCount = false,
   pageSize = 10,
   components,
+  postEditorProps,
   className,
   title,
   newPost,
@@ -890,9 +964,13 @@ export function KnitPostList({
           showToolbar={showToolbar}
           showSubscribe={showSubscribe}
           showReadMore={showReadMore}
+          bodyDisplay={bodyDisplay}
+          // Normalized here so that a custom `PostCard` gets the same length as the default one
+          excerptLength={normalizeExcerptLength(excerptLength)}
           showCommentCount={showCommentCount}
           linkCommentCount={linkCommentCount}
           components={components}
+          postEditorProps={postEditorProps}
           className={className}
           title={title}
           newPost={newPost}

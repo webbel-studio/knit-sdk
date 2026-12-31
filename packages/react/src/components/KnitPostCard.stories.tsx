@@ -74,6 +74,57 @@ export const DraftCard: Story = {
   },
 };
 
+export const ExcerptFromBody: Story = {
+  args: {
+    post: { ...publishedPost, attachments: [] },
+    postHref: `/posts/${publishedPost.slug}`,
+    isOwner: false,
+    bodyDisplay: "excerpt",
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/We have released Knit v0\.1/)).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /Read more/ })).toBeVisible();
+  },
+};
+
+export const ExcerptShortLength: Story = {
+  args: { ...ExcerptFromBody.args, excerptLength: 40 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/^We have released.*…$/)).toBeVisible();
+  },
+};
+
+export const ExcerptWrittenByAdmin: Story = {
+  args: {
+    ...ExcerptFromBody.args,
+    post: { ...publishedPost, excerpt: "A summary written by the admin." },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("A summary written by the admin.")).toBeVisible();
+  },
+};
+
+export const ExcerptWithBodyImage: Story = {
+  args: {
+    ...ExcerptFromBody.args,
+    post: {
+      ...publishedPost,
+      attachments: [],
+      // Body images must be http(s) or relative: the `data:` sample images are not rendered
+      body: "A post with a picture.\n\n![Screenshot](https://images.invalid/knit-preview.png)",
+    },
+    onImageClick: fn(),
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Screenshot" }));
+    await expect(args.onImageClick).toHaveBeenCalled();
+  },
+};
+
 export const EmptyStateOwner: Story = {
   render: () => {
     const onCreateClick = fn();

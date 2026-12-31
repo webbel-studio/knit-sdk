@@ -35,11 +35,13 @@ import { KnitMarkdown } from "../components/KnitMarkdown";
 import {
   useKnitCustomization,
   useKnitMessages,
+  useKnitSession,
   useOptionalKnitStyleConfig,
 } from "../context/KnitProvider";
 import {
   type UseKnitComposerOptions,
   type UseKnitComposerResult,
+  normalizeFieldVisibilityOptions,
   useKnitComposer,
 } from "../hooks/useKnitComposer";
 import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
@@ -60,23 +62,54 @@ export function useComposerContext(): ComposerContextValue {
   return ctx;
 }
 
-export interface ComposerRootProps
-  extends UseKnitComposerOptions,
-    Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> {
-  onCancel?: () => void;
-  /** Status sent by the default submit (default: "published") */
-  defaultStatus?: KnitRootPostStatus;
-  /** When true, no <form> wrapper is rendered and only Context is provided */
-  asFragment?: boolean;
-  children: ReactNode;
+/**
+ * Props of `Composer.Root`: the `useKnitComposer` options (including the exclusive
+ * `visibleFields` / `hiddenFields`) plus form attributes
+ */
+export type ComposerRootProps = UseKnitComposerOptions &
+  Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> & {
+    onCancel?: () => void;
+    /** Status sent by the default submit (default: "published") */
+    defaultStatus?: KnitRootPostStatus;
+    /** When true, no <form> wrapper is rendered and only Context is provided */
+    asFragment?: boolean;
+    children: ReactNode;
+  };
+
+/**
+ * The inputs are filled from `initialPost` on the first render only, so start over when
+ * - another post is given (including when it arrives after the first render),
+ * - the inputs were filled from a headline-only (`locked`) post and it becomes readable, or
+ * - while editing, the signed-in user changes or signs out (what one user typed is not left for the next).
+ * A form filled from a readable post is kept if the post turns `locked` for a while (saving is refused meanwhile)
+ */
+function ComposerRoot(props: ComposerRootProps) {
+  const id = props.initialPost?.id ?? "new";
+  const locked = props.initialPost?.locked === true;
+  const userId = useKnitSession().user?.id ?? null;
+  const [form, setForm] = useState({ id, filledLocked: locked, userId, generation: 0 });
+  const userChanged = form.userId !== userId;
+  const refill =
+    form.id !== id ||
+    (form.filledLocked && !locked) ||
+    // Signing in from the form (no previous user) keeps it, as does anything in a new post's draft
+    (userChanged && form.userId !== null && id !== "new");
+  if (refill || userChanged) {
+    setForm({
+      id,
+      filledLocked: refill ? locked : form.filledLocked,
+      userId,
+      generation: form.generation + (refill ? 1 : 0),
+    });
+  }
+  return <ComposerForm key={form.generation} {...props} />;
 }
 
-function ComposerRoot({
+function ComposerForm({
   typeKey,
   space,
   parentId,
   initialPost,
-  editTargetId,
   initialBody,
   initialAttachments,
   defaultCollection,
@@ -85,6 +118,9 @@ function ComposerRoot({
   availableCollections,
   availableTags,
   resolveAutoTags,
+  visibleFields,
+  hiddenFields,
+  defaultValues,
   persistDraft,
   draftScope,
   onSubmit,
@@ -105,7 +141,6 @@ function ComposerRoot({
     space,
     parentId,
     initialPost,
-    editTargetId,
     initialBody,
     initialAttachments,
     defaultCollection,
@@ -114,6 +149,8 @@ function ComposerRoot({
     availableCollections,
     availableTags,
     resolveAutoTags,
+    ...normalizeFieldVisibilityOptions(visibleFields, hiddenFields),
+    defaultValues,
     persistDraft,
     draftScope,
     onSubmit,
@@ -222,9 +259,9 @@ export type ComposerTitleInputProps = Omit<
 >;
 
 function ComposerTitleInput({ disabled, ...rest }: ComposerTitleInputProps) {
-  const { title, setTitle, isSubmitting, postType } = useComposerContext();
-  // Do not show the input for types that do not use a title
-  if (postType?.builtinFields.title === "none") return null;
+  const { title, setTitle, isSubmitting, fieldVisibility } = useComposerContext();
+  // Do not show the input for types that do not use a title, or when the field is hidden
+  if (!fieldVisibility.title) return null;
   return (
     <input
       type="text"
@@ -243,10 +280,11 @@ export type ComposerExcerptInputProps = Omit<
 
 /** Excerpt for headline-only posts (root posts by site admins only. Renders nothing otherwise) */
 function ComposerExcerptInput({ disabled, ...rest }: ComposerExcerptInputProps) {
-  const { canEditExcerpt, excerpt, setExcerpt, isSubmitting, postType } = useComposerContext();
+  const { canEditExcerpt, excerpt, setExcerpt, isSubmitting, fieldVisibility } =
+    useComposerContext();
   if (!canEditExcerpt) return null;
-  // Do not show the input for types that do not use an excerpt
-  if (postType?.builtinFields.excerpt === "none") return null;
+  // Do not show the input for types that do not use an excerpt, or when the field is hidden
+  if (!fieldVisibility.excerpt) return null;
   return (
     <textarea
       rows={2}
@@ -266,8 +304,10 @@ export type ComposerAdminLabelsInputProps = Omit<
 
 /** Admin labels (comma separated, hidden from readers. Root posts by site admins only) */
 function ComposerAdminLabelsInput({ disabled, ...rest }: ComposerAdminLabelsInputProps) {
-  const { canEditAdminFields, adminLabels, setAdminLabels, isSubmitting } = useComposerContext();
+  const { canEditAdminFields, adminLabels, setAdminLabels, isSubmitting, fieldVisibility } =
+    useComposerContext();
   if (!canEditAdminFields) return null;
+  if (!fieldVisibility.adminLabels) return null;
   return (
     <input
       type="text"
@@ -285,9 +325,9 @@ export type ComposerSlugInputProps = Omit<
 >;
 
 function ComposerSlugInput({ disabled, ...rest }: ComposerSlugInputProps) {
-  const { slug, setSlug, isSubmitting, postType } = useComposerContext();
-  // Do not show the input for types that do not use a slug (referenced by ID)
-  if (postType?.builtinFields.slug === "none") return null;
+  const { slug, setSlug, isSubmitting, fieldVisibility } = useComposerContext();
+  // Do not show the input for types that do not use a slug (referenced by ID), or when the field is hidden
+  if (!fieldVisibility.slug) return null;
   return (
     <input
       type="text"
@@ -305,9 +345,10 @@ export type ComposerTagInputProps = Omit<
 >;
 
 function ComposerTagInput({ disabled, onKeyDown, ...rest }: ComposerTagInputProps) {
-  const { tagInput, setTagInput, addManualTag, isSubmitting, postType } = useComposerContext();
-  // Do not show the input for types that do not use tags
-  if (postType?.builtinFields.tags === "none") return null;
+  const { tagInput, setTagInput, addManualTag, isSubmitting, fieldVisibility } =
+    useComposerContext();
+  // Do not show the input for types that do not use tags, or when the field is hidden
+  if (!fieldVisibility.tags) return null;
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
@@ -339,9 +380,10 @@ export type ComposerReplyPolicySelectProps = Omit<
 
 /** Choose how the root post accepts replies (none, publish immediately, publish after approval) */
 function ComposerReplyPolicySelect({ disabled, ...rest }: ComposerReplyPolicySelectProps) {
-  const { replyPolicy, setReplyPolicy, isSubmitting } = useComposerContext();
+  const { replyPolicy, setReplyPolicy, isSubmitting, fieldVisibility } = useComposerContext();
   const { approvalReplyPolicy } = useKnitPlanFeatures();
   const m = useKnitMessages();
+  if (!fieldVisibility.replyPolicy) return null;
   return (
     <select
       {...rest}

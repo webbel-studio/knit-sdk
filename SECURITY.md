@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Security updates are applied to the latest minor release of `@webbel/knit-core`, `@webbel/knit-editor`, `@webbel/knit-react`, and `@webbel/knit-cli`.
+Security updates are applied to the latest minor release of `@webbel/knit-core`, `@webbel/knit-editor`, `@webbel/knit-ui-shared`, `@webbel/knit-react`, `@webbel/knit-solid`, and `@webbel/knit-cli`.
 
 ## Reporting a Vulnerability
 

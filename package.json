@@ -6,17 +6,17 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build --workspace=packages/core && npm run build --workspace=packages/editor && npm run build --workspace=packages/react && npm run build --workspace=packages/cli",
+    "build": "npm run build --workspace=packages/core && npm run build --workspace=packages/editor && npm run build --workspace=packages/ui-shared && npm run build --workspace=packages/react && npm run build --workspace=packages/solid && npm run build --workspace=packages/cli",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "typecheck": "npm run typecheck --workspace=packages/core && npm run typecheck --workspace=packages/editor && npm run typecheck --workspace=packages/react && npm run typecheck --workspace=packages/cli",
+    "typecheck": "npm run typecheck --workspace=packages/core && npm run typecheck --workspace=packages/editor && npm run typecheck --workspace=packages/ui-shared && npm run typecheck --workspace=packages/react && npm run typecheck --workspace=packages/solid && npm run typecheck --workspace=packages/cli",
     "test": "vitest run",
-    "test:browser": "npm run test:browser --workspace=packages/editor",
+    "test:browser": "npm run test:browser --workspace=packages/react && npm run test:browser --workspace=packages/editor && npm run test:browser --workspace=packages/solid",
     "test:sb": "npm run test:sb --workspace=packages/react && npm run test:sb --workspace=packages/editor",
     "check": "npm run lint && npm run build && npm run typecheck && npm run test",
-    "check:pack": "npm pack --dry-run --workspace=packages/core && npm pack --dry-run --workspace=packages/editor && npm pack --dry-run --workspace=packages/react && npm pack --dry-run --workspace=packages/cli"
+    "check:pack": "npm pack --dry-run --workspace=packages/core && npm pack --dry-run --workspace=packages/editor && npm pack --dry-run --workspace=packages/ui-shared && npm pack --dry-run --workspace=packages/react && npm pack --dry-run --workspace=packages/solid && npm pack --dry-run --workspace=packages/cli"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

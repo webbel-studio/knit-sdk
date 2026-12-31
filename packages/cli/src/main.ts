@@ -11,6 +11,7 @@ import { spaceCommands } from "./commands/spaces";
 import { typeCommands } from "./commands/types";
 import { CliError, EXIT } from "./errors";
 import type { CliIO } from "./io";
+import { CONFIRM_MIGRATION_FLAG, CONFIRM_MIGRATION_HINT, previewNext } from "./migrations";
 import { suggest } from "./suggest";
 
 /** Embedded from package.json version at build time by scripts/build.mjs */
@@ -161,7 +162,17 @@ function unknownCommand(words: string[]): CliError {
   });
 }
 
-function parse(spec: CommandSpec, argv: string[]): ParsedArgs {
+/** The --site value in a command line that could not be parsed */
+function siteOf(line: readonly string[]): string | undefined {
+  const i = line.findIndex((arg) => arg === "--site" || arg.startsWith("--site="));
+  const arg = line[i];
+  if (arg === undefined) return undefined;
+  const value = arg === "--site" ? line[i + 1] : arg.slice("--site=".length);
+  return value && !value.startsWith("-") ? value : undefined;
+}
+
+/** `argv` is what follows the command words; `line` is the whole command line */
+function parse(spec: CommandSpec, argv: string[], line: readonly string[]): ParsedArgs {
   const options = optionsOf(spec);
   try {
     const { values, positionals } = parseArgs({
@@ -193,6 +204,17 @@ function parse(spec: CommandSpec, argv: string[]): ParsedArgs {
     // Only an unknown flag gets suggestions (not a missing value or a value given to a boolean flag)
     const unknown = /^Unknown option '(--?[^']+)'/.exec(message)?.[1];
     const flags = Object.keys(options).map((name) => `--${name}`);
+    if (message.includes("--confirm-migration")) {
+      throw new CliError("CLI_USAGE", message, {
+        exitCode: EXIT.usage,
+        details: { usage: spec.usage, flag: CONFIRM_MIGRATION_FLAG },
+        hint: CONFIRM_MIGRATION_HINT,
+        next:
+          commandName(spec) === "spaces update"
+            ? previewNext(line)
+            : keepSite(["knit types diff"], siteOf(line)),
+      });
+    }
     throw new CliError("CLI_USAGE", message, {
       exitCode: EXIT.usage,
       details: {
@@ -283,7 +305,7 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
       }
       throw unknownCommand(lineWords);
     }
-    const args = parse(found.spec, found.rest);
+    const args = parse(found.spec, found.rest, line);
     if (args.values.help === true) {
       io.stdout(commandHelp(found.spec));
       return EXIT.ok;

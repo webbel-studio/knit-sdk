@@ -24,6 +24,7 @@ import {
   normalizeTags,
   saveReplyDraft,
 } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useKnitAuth,
@@ -35,7 +36,6 @@ import {
   useKnitSpaces,
   useOptionalKnitSubscriptionsCache,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { useExclusiveRun } from "./useExclusiveRun";
 import { useKnitMediaUpload } from "./useKnitMediaUpload";
 import { isKnitSpacePlanLocked } from "./useKnitPlanFeatures";
@@ -51,13 +51,16 @@ export interface KnitComposerSubmitPayload {
    * (cleared values are `null`). Absent when there are none
    */
   fields?: Record<string, unknown>;
-  title: string | null;
+  /** Absent when the title field is hidden while editing (the current value is kept) or the type does not use a title */
+  title?: string | null;
   slug?: string;
   body: string;
   status: KnitRootPostStatus;
-  collection: string;
-  tags: string[];
-  /** Set only when the user picks one. If omitted, a new post uses the space default and an edit keeps the current value */
+  /** Absent when the collection field is hidden while editing without `lockedCollection` (the current value is kept) */
+  collection?: string;
+  /** Absent when the tags field is hidden while editing (the current value is kept) */
+  tags?: string[];
+  /** Set only when the user picks one (or `defaultValues.replyPolicy` presets it for a new post). If omitted, a new post uses the space default and an edit keeps the current value */
   replyPolicy?: KnitReplyPolicy;
   attachments: KnitAttachment[];
   /** Excerpt for headline-only posts (set only when a site admin enters one) */
@@ -65,6 +68,99 @@ export interface KnitComposerSubmitPayload {
   /** Admin labels (set only when a site admin enters them. Separate from reader-facing tags) */
   adminLabels?: string[];
 }
+
+/**
+ * Built-in fields whose visibility a composer can control (`visibleFields` / `hiddenFields`).
+ * The body is always shown and is not part of this list
+ */
+export type KnitComposerFieldKey =
+  | "title"
+  | "slug"
+  | "collection"
+  | "tags"
+  | "replyPolicy"
+  | "excerpt"
+  | "adminLabels";
+
+/**
+ * Which built-in fields a composer shows. Set at most one of the two lists (the type rejects both):
+ * `visibleFields` is the allowlist of fields to show (`[]` hides every built-in field; the body and
+ * `children` always show), `hiddenFields` is the denylist of fields to hide. With neither set, every
+ * field is a candidate. Fields the post type does not use (`builtinFields` is `none`) and fields the
+ * signed-in user may not edit stay hidden either way. A hidden field keeps its preset
+ * (`defaultValues`) or natural default on a new post, and is left untouched (omitted from the
+ * payload) when editing.
+ *
+ * Wrapper props that carry this selection should intersect this type
+ * (`type MyProps = KnitPostEditorProps & { ... }`): `interface MyProps extends ...` cannot extend
+ * the union, and `Pick` / `Omit` over the props silently drop the exclusivity
+ */
+export type KnitComposerFieldVisibilityOptions =
+  | {
+      /** Built-in fields to show (allowlist). Cannot be combined with `hiddenFields` */
+      visibleFields?: readonly KnitComposerFieldKey[];
+      hiddenFields?: never;
+    }
+  | {
+      /** Built-in fields to hide (denylist). Cannot be combined with `visibleFields` */
+      hiddenFields?: readonly KnitComposerFieldKey[];
+      visibleFields?: never;
+    };
+
+/**
+ * Fold the two lists into the exclusive options shape for forwarding between layers. Typed callers
+ * set at most one list; a JavaScript caller that passes both anyway keeps the old behavior (a field
+ * in both lists is hidden) by narrowing the allowlist. `null` counts as unset, as it did before
+ * the exclusivity constraint
+ *
+ * @internal
+ */
+export function normalizeFieldVisibilityOptions(
+  visibleFields: readonly KnitComposerFieldKey[] | undefined,
+  hiddenFields: readonly KnitComposerFieldKey[] | undefined,
+): KnitComposerFieldVisibilityOptions {
+  if (visibleFields != null) {
+    return {
+      visibleFields:
+        hiddenFields != null
+          ? visibleFields.filter((key) => !hiddenFields.includes(key))
+          : visibleFields,
+    };
+  }
+  return hiddenFields != null ? { hiddenFields } : {};
+}
+
+/**
+ * Preset values for a new post. Ignored when editing, so an existing post is never overwritten by a preset.
+ * The collection is preset with `defaultCollection` / `lockedCollection` instead
+ */
+export interface KnitComposerDefaultValues {
+  title?: string;
+  slug?: string;
+  /** Initial manual tags. When the tags field is hidden, these are the tags the new post gets (auto tags stay off) */
+  tags?: string[];
+  /** Initial reply policy, sent as the picked value. When omitted, a new post uses the space default */
+  replyPolicy?: KnitReplyPolicy;
+  excerpt?: string | null;
+  adminLabels?: string[];
+}
+
+/**
+ * Effective visibility of each built-in field: `visibleFields` / `hiddenFields` combined with the post type's
+ * `builtinFields` (`none` fields are never visible). Permission gating is not included: who may edit a field
+ * still depends on the session, as before
+ */
+export type KnitComposerFieldVisibility = Record<KnitComposerFieldKey, boolean>;
+
+const COMPOSER_FIELD_KEYS: KnitComposerFieldKey[] = [
+  "title",
+  "slug",
+  "collection",
+  "tags",
+  "replyPolicy",
+  "excerpt",
+  "adminLabels",
+];
 
 /** Drop keys whose value is undefined (cleared). Only entered values stay in the draft */
 function definedFields(fields: Record<string, unknown>): Record<string, unknown> {
@@ -106,14 +202,14 @@ export type KnitComposerAllowedTypeKey<
     : KnitSpaceRootTypeKey<Exclude<S, undefined>>
   : KnitPostTypeKey;
 
-export interface UseKnitComposerOptions<
+interface UseKnitComposerBaseOptions<
   S extends KnitSpaceKey | undefined = KnitSpaceKey | undefined,
   P extends string | null | undefined = string | null | undefined,
   K extends string = KnitComposerDefaultTypeKey<S, P>,
 > {
   /**
    * Key of the post type to write. For root posts the space's root type if omitted, for replies the space's default reply type.
-   * Not used when editing (a post's type cannot change). With `KnitTypeRegistry` filled, only the `space`'s types can be written,
+   * Not used when editing (editing does not change a post's type; a root post's type follows its space's post type). With `KnitTypeRegistry` filled, only the `space`'s types can be written,
    * and omitting it still lets `space` determine the types of `fields` and `setField`
    */
   typeKey?: K & KnitComposerAllowedTypeKey<S, P>;
@@ -124,11 +220,16 @@ export interface UseKnitComposerOptions<
   space?: S;
   /** Parent post ID when creating a reply or comment (top-level post if omitted) */
   parentId?: P;
-  /** Existing post being edited */
+  /**
+   * Existing post being edited (edit mode). Inputs are filled from it on the first render only, so give the component
+   * that calls this hook `key={post.id}` (`Composer.Root` does this itself). Saving is refused if the post's ID
+   * changed after the first render, or if the post is headline-only (`locked`). If you only have the ID, fetch it with `client.getPost(id, { space })` and render
+   * `<PostEditor initialPost={post} onSaved={...} />`
+   */
   initialPost?: KnitActivePost | null;
-  /** Target ID for edit mode without passing initialPost */
-  editTargetId?: string | null;
+  /** Initial Markdown body for a new post or reply (ignored when `initialPost` is given) */
   initialBody?: string;
+  /** Initial attachments for a new post or reply (ignored when `initialPost` is given) */
   initialAttachments?: KnitAttachment[];
   /** Initial collection for a new post */
   defaultCollection?: string;
@@ -142,6 +243,8 @@ export interface UseKnitComposerOptions<
   availableTags?: KnitTagSummary[];
   /** Custom auto-tag function */
   resolveAutoTags?: KnitAutoTagResolver;
+  /** Preset values for a new post (ignored when editing). See `KnitComposerDefaultValues` */
+  defaultValues?: KnitComposerDefaultValues;
   /**
    * Whether to auto-save input to sessionStorage while signed out and restore it after sign-in.
    * Default: true when parentId is set (and not editing), false otherwise.
@@ -156,6 +259,16 @@ export interface UseKnitComposerOptions<
   /** Called when saving completes */
   onSaved?: (post: KnitActivePost) => void;
 }
+
+/**
+ * Options of `useKnitComposer`. Field visibility is exclusive: set `visibleFields` or
+ * `hiddenFields`, not both. See `KnitComposerFieldVisibilityOptions`
+ */
+export type UseKnitComposerOptions<
+  S extends KnitSpaceKey | undefined = KnitSpaceKey | undefined,
+  P extends string | null | undefined = string | null | undefined,
+  K extends string = KnitComposerDefaultTypeKey<S, P>,
+> = UseKnitComposerBaseOptions<S, P, K> & KnitComposerFieldVisibilityOptions;
 
 export interface UseKnitComposerResult<K extends string = KnitPostTypeKey> {
   /**
@@ -178,6 +291,8 @@ export interface UseKnitComposerResult<K extends string = KnitPostTypeKey> {
   ) => void;
   isEditMode: boolean;
   isReplyMode: boolean;
+  /** Effective visibility of each built-in field. See `KnitComposerFieldVisibility` */
+  fieldVisibility: KnitComposerFieldVisibility;
   title: string;
   setTitle: (value: string) => void;
   /** Whether excerpt and admin labels can be entered (root posts by site admins only) */
@@ -240,7 +355,6 @@ export function useKnitComposer<
   space,
   parentId = null,
   initialPost = null,
-  editTargetId = null,
   initialBody,
   initialAttachments,
   defaultCollection,
@@ -249,6 +363,9 @@ export function useKnitComposer<
   availableCollections,
   availableTags,
   resolveAutoTags,
+  visibleFields,
+  hiddenFields,
+  defaultValues,
   persistDraft,
   draftScope,
   onSubmit,
@@ -262,8 +379,16 @@ export function useKnitComposer<
   const { resolveAutoTags: providerResolveAutoTags } = useKnitCustomization();
   const effectiveResolveAutoTags = resolveAutoTags ?? providerResolveAutoTags;
 
-  const targetEditId = initialPost?.id ?? editTargetId ?? null;
+  const targetEditId = initialPost?.id ?? null;
   const isEditMode = Boolean(targetEditId);
+  // The inputs are filled on the first render only. If the edit target changed since then (it arrived late or was
+  // swapped), or the post was headline-only (`locked`), they do not hold the post's values: saving would overwrite them
+  const [mountedTarget] = useState(() => ({
+    id: targetEditId,
+    locked: initialPost?.locked === true,
+  }));
+  const unsafeEditTarget =
+    mountedTarget.id !== targetEditId || mountedTarget.locked || initialPost?.locked === true;
   const effectiveParentId = parentId ?? initialPost?.parentId ?? null;
   const isReplyMode = Boolean(effectiveParentId);
   // When editing, treat the post's space as returned by the server (may be a key not in the `.d.ts`) as the write target key
@@ -281,18 +406,75 @@ export function useKnitComposer<
         initialPost?.collection ?? defaultCollection ?? collectionPrefix ?? DEFAULT_KNIT_COLLECTION,
       );
 
-  const [title, setTitle] = useState(initialPost?.title ?? "");
-  const [slug, setSlug] = useState(initialPost?.slug ?? "");
-  const [excerpt, setExcerpt] = useState(initialPost?.excerpt ?? "");
-  const [adminLabels, setAdminLabels] = useState((initialPost?.adminLabels ?? []).join(", "));
-  const [body, setBodyState] = useState(initialBody ?? initialPost?.body ?? "");
+  // Field visibility from the allowlist/denylist alone (the post type's `none` fields are folded in
+  // once the type is known, below). The type allows only one list; if a JavaScript caller passes
+  // both anyway, hidden wins
+  // Keyed by content, not array identity: inline array literals must not retrigger effects
+  const visibleKey = visibleFields ? visibleFields.join(",") : null;
+  const hiddenKey = (hiddenFields ?? []).join(",");
+  const configVisible = useMemo<Record<KnitComposerFieldKey, boolean>>(() => {
+    const visible = visibleKey === null ? null : new Set(visibleKey.split(",").filter(Boolean));
+    const hidden = new Set(hiddenKey.split(",").filter(Boolean));
+    return Object.fromEntries(
+      COMPOSER_FIELD_KEYS.map((key) => [key, (!visible || visible.has(key)) && !hidden.has(key)]),
+    ) as Record<KnitComposerFieldKey, boolean>;
+  }, [visibleKey, hiddenKey]);
+  const isHidden = useCallback((key: KnitComposerFieldKey) => !configVisible[key], [configVisible]);
+
+  // Presets are root-post values for a new post; edits and replies never take them
+  const presetValues = isEditMode || isReplyMode ? undefined : defaultValues;
+  const [title, setTitle] = useState(initialPost?.title ?? presetValues?.title ?? "");
+  const [slug, setSlug] = useState(initialPost?.slug ?? presetValues?.slug ?? "");
+  const [excerpt, setExcerptState] = useState(initialPost?.excerpt ?? presetValues?.excerpt ?? "");
+  const [adminLabels, setAdminLabelsState] = useState(
+    (initialPost?.adminLabels ?? presetValues?.adminLabels ?? []).join(", "),
+  );
+  // A post fetched via a non-admin path comes without these values, and the same post may arrive with them later.
+  // They then fill the inputs the user has not touched. An untouched input is not sent (it may not hold the stored value)
+  const [missingAtMount] = useState(() => ({
+    excerpt: initialPost?.excerpt === undefined,
+    adminLabels: initialPost?.adminLabels === undefined,
+  }));
+  const touchedRef = useRef({ excerpt: false, adminLabels: false });
+  const arrivedRef = useRef({ excerpt: false, adminLabels: false });
+  // Emptying an input before its value arrives makes it untouched again: the user has not seen what they would erase
+  const setExcerpt = useCallback((value: string) => {
+    touchedRef.current.excerpt = arrivedRef.current.excerpt || value.trim() !== "";
+    setExcerptState(value);
+  }, []);
+  const setAdminLabels = useCallback((value: string) => {
+    touchedRef.current.adminLabels =
+      arrivedRef.current.adminLabels || parseAdminLabelsInput(value).length > 0;
+    setAdminLabelsState(value);
+  }, []);
+  const lateExcerpt = missingAtMount.excerpt ? initialPost?.excerpt : undefined;
+  // Joined to a string so that a new array with the same labels does not re-run the effect
+  const lateAdminLabels = missingAtMount.adminLabels
+    ? initialPost?.adminLabels?.join(", ")
+    : undefined;
+  useEffect(() => {
+    // Another post's values must not fill this form
+    if (unsafeEditTarget) return;
+    if (lateExcerpt !== undefined) {
+      arrivedRef.current.excerpt = true;
+      if (!touchedRef.current.excerpt) setExcerptState(lateExcerpt ?? "");
+    }
+    if (lateAdminLabels !== undefined) {
+      arrivedRef.current.adminLabels = true;
+      if (!touchedRef.current.adminLabels) setAdminLabelsState(lateAdminLabels);
+    }
+  }, [lateExcerpt, lateAdminLabels, unsafeEditTarget]);
+  const [body, setBodyState] = useState((initialPost ? initialPost.body : initialBody) ?? "");
   // User-defined fields: hold only the values the user changed (undefined means "cleared").
   // For a new post they sit on the type's defaults, for an edit on the post's values (the server's post after saving)
   const [editedFields, setEditedFields] = useState<Record<string, unknown>>({});
   const [savedFields, setSavedFields] = useState<Record<string, unknown> | null>(null);
   const [collection, setCollection] = useState(initialCollection);
-  // Value picked by the user. While nothing is picked it is not sent, so the existing post's value or the server-side space default applies
-  const [selectedReplyPolicy, setSelectedReplyPolicy] = useState<KnitReplyPolicy | null>(null);
+  // Value picked by the user (or preset by `defaultValues` for a new post). While nothing is picked it is not sent,
+  // so the existing post's value or the server-side space default applies
+  const [selectedReplyPolicy, setSelectedReplyPolicy] = useState<KnitReplyPolicy | null>(
+    presetValues?.replyPolicy ?? null,
+  );
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitGuard = useExclusiveRun();
@@ -301,7 +483,7 @@ export function useKnitComposer<
   const { errors } = messages;
 
   const media = useKnitMediaUpload({
-    initialAttachments: initialAttachments ?? initialPost?.attachments ?? [],
+    initialAttachments: (initialPost ? initialPost.attachments : initialAttachments) ?? [],
     // Images are uploaded before the post is saved, so the server checks the target as it does when saving
     target: { space: effectiveSpace, parentId: effectiveParentId, postId: targetEditId },
   });
@@ -383,6 +565,8 @@ export function useKnitComposer<
   useEffect(() => {
     if (isReplyMode || !effectiveSpace) return;
     if (availableCollections !== undefined && availableTags !== undefined) return;
+    // Neither picker is shown, so the candidates would never be read
+    if (isHidden("collection") && isHidden("tags")) return;
     let active = true;
     void client
       .listCollections({ space: effectiveSpace, status: "all" })
@@ -397,7 +581,7 @@ export function useKnitComposer<
     return () => {
       active = false;
     };
-  }, [client, availableCollections, availableTags, isReplyMode, effectiveSpace]);
+  }, [client, availableCollections, availableTags, isReplyMode, effectiveSpace, isHidden]);
 
   // Post shape of the space (whether to show the title and slug inputs)
   // If fetching fails, inputs stay visible and server validation decides
@@ -423,6 +607,20 @@ export function useKnitComposer<
     return candidates.find((type) => type.key === key) ?? null;
   }, [typeSpaceInfo, initialPost, isReplyMode, requestedTypeKey]);
   const typeKey = initialPost?.typeKey ?? postType?.key ?? requestedTypeKey ?? null;
+  // Effective visibility: the allowlist/denylist, with the type's `none` fields folded in.
+  // Before the type loads nothing is hidden by the type, as before
+  const fieldVisibility = useMemo<KnitComposerFieldVisibility>(() => {
+    const builtin = postType?.builtinFields;
+    return {
+      title: configVisible.title && builtin?.title !== "none",
+      slug: configVisible.slug && builtin?.slug !== "none",
+      collection: configVisible.collection,
+      tags: configVisible.tags && builtin?.tags !== "none",
+      replyPolicy: configVisible.replyPolicy,
+      excerpt: configVisible.excerpt && builtin?.excerpt !== "none",
+      adminLabels: configVisible.adminLabels,
+    };
+  }, [configVisible, postType]);
 
   // When the type, space or edit target changes, drop the changed values and the post-save baseline (not on first render, to keep draft restore)
   const fieldsResetKey = `${typeSpace ?? ""}\u0000${requestedTypeKey ?? ""}\u0000${targetEditId ?? ""}`;
@@ -491,17 +689,21 @@ export function useKnitComposer<
   });
 
   const [manualTags, setManualTags] = useState<string[]>(() => {
-    if (!initialPost || isReplyMode) return [];
+    if (!initialPost) return isReplyMode ? [] : normalizeTags(presetValues?.tags ?? []);
+    if (isReplyMode) return [];
     return normalizeTags(
       (initialPost.tags ?? []).filter((t) => !initialAutoTagKeys.has(t.toLowerCase())),
     );
   });
   const [tagInput, setTagInput] = useState("");
 
-  // Types that do not use tags have no tags at all (no auto-tag extraction, no suggestions, nothing sent)
+  // Types that do not use tags have no tags at all (no auto-tag extraction, no suggestions, nothing sent).
+  // A hidden tags field also stops auto-tag extraction: what the writer cannot see must not be attached
+  // behind their back. Preset tags (`defaultValues.tags`) are the only tags a hidden field sends
   const usesTags = postType?.builtinFields.tags !== "none";
+  const tagsVisible = configVisible.tags;
   const autoTags = useMemo(() => {
-    if (isReplyMode || !usesTags) return [];
+    if (isReplyMode || !usesTags || !tagsVisible) return [];
     return extractTagsFromPost(
       {
         title: title.trim() || null,
@@ -510,7 +712,15 @@ export function useKnitComposer<
       },
       { resolveAutoTags: effectiveResolveAutoTags },
     );
-  }, [title, body, effectiveCollection, effectiveResolveAutoTags, isReplyMode, usesTags]);
+  }, [
+    title,
+    body,
+    effectiveCollection,
+    effectiveResolveAutoTags,
+    isReplyMode,
+    usesTags,
+    tagsVisible,
+  ]);
 
   const dismissedSet = useMemo(() => new Set(dismissedAutoKeys), [dismissedAutoKeys]);
   const activeAutoTags = useMemo(
@@ -539,10 +749,10 @@ export function useKnitComposer<
 
   const suggestedTags = useMemo(
     () =>
-      usesTags
+      usesTags && tagsVisible
         ? effectiveAvailableTags.filter((item) => !finalTagKeySet.has(item.tag.toLowerCase()))
         : [],
-    [effectiveAvailableTags, finalTagKeySet, usesTags],
+    [effectiveAvailableTags, finalTagKeySet, usesTags, tagsVisible],
   );
 
   const setBody = useCallback((value: string) => {
@@ -632,6 +842,15 @@ export function useKnitComposer<
       if (isSubmitting || media.isUploading) return null;
       if (user?.isBlocked || planLocked) return false;
 
+      if (unsafeEditTarget) {
+        console.warn(
+          "[knit] Not saved: the inputs do not hold the values of `initialPost`. Pass a post that is not `locked`, " +
+            "and give the form `key={post.id}` so it is remounted when the post arrives or changes.",
+        );
+        setSubmitError(isReplyMode ? errors.commentSubmitFailed : errors.postSaveFailed);
+        return false;
+      }
+
       if (!isAuthenticated) {
         await loginAndKeepDraft();
         return false;
@@ -643,19 +862,31 @@ export function useKnitComposer<
       }
 
       // Check the type's required fields (default and user-defined) before sending.
-      // Look only at default fields the user can enter (slug, tags and excerpt are admin-only)
+      // Look only at default fields the user can enter (slug, tags and excerpt are admin-only).
+      // A hidden field is checked against its preset on create (hiding cannot bypass a required
+      // field), and not checked on edit, where it is omitted and the current value is kept
       if (postType) {
         const builtin = postType.builtinFields;
-        const pendingTagForCheck = isReplyMode ? "" : normalizeTag(tagInput);
+        const pendingTagForCheck = isReplyMode || isHidden("tags") ? "" : normalizeTag(tagInput);
+        const checked = (key: KnitComposerFieldKey) => !(isEditMode && isHidden(key));
         const missingBuiltin =
-          (!isReplyMode && builtin.title === "required" && !title.trim()) ||
-          (!isReplyMode && canAuthor && builtin.slug === "required" && !slug.trim()) ||
+          (!isReplyMode && checked("title") && builtin.title === "required" && !title.trim()) ||
           (!isReplyMode &&
+            checked("slug") &&
+            canAuthor &&
+            builtin.slug === "required" &&
+            !slug.trim()) ||
+          (!isReplyMode &&
+            checked("tags") &&
             canAuthor &&
             builtin.tags === "required" &&
             finalTags.length === 0 &&
             !pendingTagForCheck) ||
-          (!isReplyMode && canAuthor && builtin.excerpt === "required" && !excerpt.trim()) ||
+          (!isReplyMode &&
+            checked("excerpt") &&
+            canAuthor &&
+            builtin.excerpt === "required" &&
+            !excerpt.trim()) ||
           (builtin.attachments === "required" && media.attachments.length === 0);
         const missingField = postType.fields.some(
           (field) => field.required && isEmptyFieldValue(fields[field.key]),
@@ -666,12 +897,19 @@ export function useKnitComposer<
         }
       }
 
-      const pendingTag = isReplyMode ? "" : normalizeTag(tagInput);
+      const pendingTag = isReplyMode || isHidden("tags") ? "" : normalizeTag(tagInput);
       // Types that do not use tags or the excerpt get neither (auto tags from `#tags` and URLs included):
-      // the API rejects them on create and ignores them on edit
+      // the API rejects them on create and ignores them on edit. A preset for a `none` field is not sent either
       const usesExcerpt = postType?.builtinFields.excerpt !== "none";
-      const tagsToSubmit =
-        isReplyMode || !usesTags
+      const usesTitle = postType?.builtinFields.title !== "none";
+      const usesSlug = postType?.builtinFields.slug !== "none";
+      // A hidden field is omitted when editing, so the server keeps the current value instead of
+      // overwriting it with a preset. On create it sends its preset or natural default.
+      // The collection is the one exception: an explicit `lockedCollection` still wins while hidden
+      const omittedOnEdit = (key: KnitComposerFieldKey) => isEditMode && isHidden(key);
+      const tagsToSubmit = omittedOnEdit("tags")
+        ? undefined
+        : isReplyMode || !usesTags
           ? []
           : pendingTag
             ? normalizeTags([...finalTags, pendingTag])
@@ -698,27 +936,41 @@ export function useKnitComposer<
         ...(effectiveSpace ? { space: effectiveSpace } : {}),
         ...(requestedTypeKey && !isEditMode ? { typeKey: requestedTypeKey } : {}),
         ...(fieldsToSubmit ? { fields: fieldsToSubmit } : {}),
-        title: isReplyMode ? null : title.trim() || null,
-        slug: isReplyMode ? undefined : slug.trim() || undefined,
+        title: isReplyMode
+          ? null
+          : omittedOnEdit("title") || !usesTitle
+            ? undefined
+            : title.trim() || null,
+        slug:
+          isReplyMode || omittedOnEdit("slug") || !usesSlug ? undefined : slug.trim() || undefined,
         body: isReplyMode ? body.trim() : body,
         status,
-        collection: effectiveCollection,
+        collection:
+          omittedOnEdit("collection") && !normalizedLockedCollection
+            ? undefined
+            : effectiveCollection,
         tags: tagsToSubmit,
-        replyPolicy: selectedReplyPolicy ?? undefined,
+        replyPolicy: omittedOnEdit("replyPolicy") ? undefined : (selectedReplyPolicy ?? undefined),
         attachments: media.attachments,
         // Excerpt and admin labels are for root posts by site admins only (the API also ignores values from non-admins)
-        // When editing and the given post has no such values (fetched via a non-admin path), do not overwrite them with empty ones
+        // When editing and the given post has no such values (fetched via a non-admin path), do not overwrite them with empty ones.
+        // A value missing at mount is sent only if the user touched the input, even if a later `initialPost` has it
         ...(canAuthor &&
         !isReplyMode &&
         usesExcerpt &&
-        (initialPost?.excerpt !== undefined || !isEditMode || excerpt.trim())
+        !omittedOnEdit("excerpt") &&
+        (!isEditMode ||
+          ((!missingAtMount.excerpt || touchedRef.current.excerpt) &&
+            (initialPost?.excerpt !== undefined || excerpt.trim())))
           ? { excerpt: excerpt.trim() || null }
           : {}),
         ...(canManageSite &&
         !isReplyMode &&
-        (initialPost?.adminLabels !== undefined ||
-          !isEditMode ||
-          parseAdminLabelsInput(adminLabels).length > 0)
+        !omittedOnEdit("adminLabels") &&
+        (!isEditMode ||
+          ((!missingAtMount.adminLabels || touchedRef.current.adminLabels) &&
+            (initialPost?.adminLabels !== undefined ||
+              parseAdminLabelsInput(adminLabels).length > 0)))
           ? { adminLabels: parseAdminLabelsInput(adminLabels) }
           : {}),
       };
@@ -803,18 +1055,18 @@ export function useKnitComposer<
           if (shouldPersistDraft) {
             clearReplyDraft(draftPostId, { parentId: draftParentId });
           }
-          setTitle("");
-          setSlug("");
+          setTitle(presetValues?.title ?? "");
+          setSlug(presetValues?.slug ?? "");
           setEditedFields({});
-          setExcerpt("");
-          setAdminLabels("");
+          setExcerptState(presetValues?.excerpt ?? "");
+          setAdminLabelsState((presetValues?.adminLabels ?? []).join(", "));
           setBodyState("");
           setCollection(initialCollection);
-          setManualTags([]);
+          setManualTags(isReplyMode ? [] : normalizeTags(presetValues?.tags ?? []));
           setDismissedAutoKeys([]);
           setTagInput("");
           media.reset([]);
-          setSelectedReplyPolicy(null);
+          setSelectedReplyPolicy(presetValues?.replyPolicy ?? null);
           setRestoredNotice(false);
         }
         return savedPost ?? true;
@@ -872,6 +1124,11 @@ export function useKnitComposer<
       planLocked,
       subscriptionsCache,
       usesTags,
+      isHidden,
+      normalizedLockedCollection,
+      presetValues,
+      unsafeEditTarget,
+      missingAtMount,
     ],
   );
 
@@ -882,6 +1139,7 @@ export function useKnitComposer<
     setField: setField as UseKnitComposerResult<K>["setField"],
     isEditMode,
     isReplyMode,
+    fieldVisibility,
     title,
     setTitle,
     canEditAdminFields: canManageSite && !isReplyMode,

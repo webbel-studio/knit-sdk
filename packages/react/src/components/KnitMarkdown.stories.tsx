@@ -60,7 +60,7 @@ export const XssSanitization: Story = {
       "",
       "<script>window.__xss = true;</script>",
       "",
-      '<img src="https://example.com/x.png" onerror="window.__xss = true" />',
+      '<img src="https://images.invalid/x.png" onerror="window.__xss = true" />',
       "",
       "[Dangerous link](javascript:alert(1))",
     ].join("\n"),
@@ -75,7 +75,7 @@ export const XssSanitization: Story = {
   },
 };
 
-const SAFE_HTTPS_IMAGE_URL = "https://example.com/knit-preview.png";
+const SAFE_HTTPS_IMAGE_URL = "https://images.invalid/knit-preview.png";
 
 export const ImageClickLightbox: Story = {
   args: {

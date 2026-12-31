@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import { KNIT_EDITOR_MESSAGES_JA } from "@webbel/knit-editor/locales/ja";
-import { useEffect } from "react";
-import { afterEach, describe, expect, it } from "vitest";
-import { KnitProvider, useKnitMessages } from "../context/KnitProvider";
 import {
   DEFAULT_KNIT_MESSAGES,
   type KnitMessages,
   type KnitMessagesInput,
   mergeKnitMessages,
   resolveKnitMessages,
-} from "../messages";
+} from "@webbel/knit-ui-shared";
+import { useEffect } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { KnitProvider, useKnitMessages } from "../context/KnitProvider";
 import { KNIT_MESSAGES_JA } from "./ja";
 
 afterEach(cleanup);

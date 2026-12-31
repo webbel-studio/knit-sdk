@@ -6,7 +6,7 @@ export const GUIDE = `# Using the Knit CLI (\`knit\`)
 ## Finding commands
 - \`knit --help\` lists every command. \`knit <group> --help\` (for example \`knit posts --help\`) lists a group,
   and \`knit <command> --help\` shows a command's options, examples and output shape. \`knit help <command>\` is the same.
-- Groups: login, logout, whoami, link, sites (list, get, create, origins add|remove), spaces (list, create, update, delete),
+- Groups: login, logout, whoami, link, sites (list, get, create, origins add|remove, revalidate), spaces (list, create, update, delete),
   types (pull, diff, push, gen), posts (list, get, create, update, publish, unpublish, delete), replies (list, create, delete),
   moderation (reports, resolve, pending, approve, reject, blocks, block, unblock),
   audience (list, candidates, add, update, remove), export, guide.
@@ -25,7 +25,7 @@ Without a terminal, \`knit login\` behaves as \`knit login --no-wait\` (\`--wait
 - \`knit link <siteId>\` writes \`knit.json\` in the working directory. Otherwise pass \`--site <siteId>\` or set KNIT_SITE_ID.
 
 ## Scopes (what a token may do; a person chooses them when approving)
-site:read, site:config (allowed origins, creating sites) · schema:write (spaces, post types, NG words: \`knit ngwords\`) ·
+site:read, site:config (allowed origins, creating sites, cache revalidation) · schema:write (spaces, post types, NG words: \`knit ngwords\`) ·
 content:read · content:write (drafts, edits, replies) · content:publish (publish, unpublish, delete) ·
 moderation (reports, pending replies, blocks; also needed to set replyPolicy or adminLabels) · audience (members).
 A token never does more than the person's role allows.
@@ -58,6 +58,19 @@ A token never does more than the person's role allows.
   (also when the file is broken).
 - If push fails with POST_TYPE_IMPORT_CONFLICT (someone changed the types): keep a copy of your file,
   run \`knit types pull --force\`, reapply your edits, then push.
+
+## Changing a space's post type
+- Changing the root type (\`types push\` or \`knit spaces update <space> --root-type <type>\`) moves the space's existing root
+  posts (drafts too) to the new type in the same write. Only their type changes: values and updatedAt stay.
+  Replies are not moved. A required field of the new type needs a default, or nothing is written.
+- \`knit types diff\` and \`knit spaces update ... --dry-run\` list what happens in \`migrations\`. When posts would be shown
+  differently (\`requiresConfirmation\`), \`types push\` and \`spaces update\` exit 4 until \`--confirm-migration <token>\` is given. The token (\`confirmationToken\` in
+  \`types diff\` / \`--dry-run\`) stands for what was checked; if the impact changes, check again.
+  The same applies when a field added to a type would show values already stored (\`revealedValues\`).
+- To move posts left with an older type, specify the current type again:
+  \`knit spaces update <space> --root-type <type>\` (\`mismatchedPostCount\` in \`spaces list\` counts them).
+- The site's code sees the new \`typeKey\`: code that branches on the old one (for example \`typeKey === "post"\`) stops
+  matching. Check it before applying (with \`knit types diff\`).
 
 ## Posts and replies
 - \`knit posts create --file post.md\` (frontmatter: space, typeKey, title, slug, excerpt, tags, fields, collection) creates a **draft**.
@@ -97,7 +110,8 @@ A token never does more than the person's role allows.
   It exits 0 even when a confirmation flag is missing, and then says \`requiresConfirmation: true\` and \`flag\`.
 - These need an explicit flag and otherwise exit 4 with what would be lost:
   deleting a space with posts (\`--confirm\`), making a space readable by more people (\`--confirm-widen\`),
-  deleting types or fields (\`--allow-removals\`), overwriting unpushed edits (\`knit types pull --force\`).
+  deleting types or fields (\`--allow-removals\`), moving posts to a type that shows them differently
+  (\`--confirm-migration <token>\`), overwriting unpushed edits (\`knit types pull --force\`).
   For \`--confirm-widen\`, run the \`next\` command from the error: it carries the settings you checked, and stops if they changed.
   Check the details with the person before adding the flag.
 

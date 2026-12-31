@@ -73,7 +73,7 @@ function setup(
       signedIn = false;
       return json({ ok: true });
     }
-    if (path === "/v1/posts/hello") {
+    if (path === "/v1/posts/pst_1") {
       return json({ post: { ...PUBLIC_POST, adminLabels: ["open"] } });
     }
     return json({ ok: true });
@@ -133,7 +133,7 @@ describe("useKnitPostDetail and admin labels", () => {
   it("refetches a post that was fetched signed out when an admin opens it, so existing labels are visible", async () => {
     const calls = setup(PUBLIC_POST);
     await waitFor(() => expect(screen.getByTestId("labels").textContent).toBe("open"));
-    expect(calls).toContain("/v1/posts/hello");
+    expect(calls).toContain("/v1/posts/pst_1");
   });
 
   it("drops the labels from the screen when the admin signs out (also for public posts)", async () => {
@@ -155,7 +155,7 @@ describe("useKnitPostDetail and admin labels", () => {
     await waitFor(() => expect(screen.getByTestId("labels").textContent).toBe("none"));
     fireEvent.click(screen.getByRole("button", { name: "relogin" }));
     await waitFor(() => expect(screen.getByTestId("labels").textContent).toBe("open"));
-    expect(calls.filter((c) => c === "/v1/posts/hello").length).toBeGreaterThanOrEqual(2);
+    expect(calls.filter((c) => c === "/v1/posts/pst_1").length).toBeGreaterThanOrEqual(2);
   });
 
   it("drops the labels when the same user loses the management permission (demotion or removal)", async () => {
@@ -169,7 +169,7 @@ describe("useKnitPostDetail and admin labels", () => {
     const calls = setup(PUBLIC_POST, { startAsReader: true });
     await new Promise((r) => setTimeout(r, 80));
     expect(screen.getByTestId("labels").textContent).toBe("none");
-    expect(calls).not.toContain("/v1/posts/hello");
+    expect(calls).not.toContain("/v1/posts/pst_1");
     fireEvent.click(screen.getByRole("button", { name: "promote" }));
     await waitFor(() => expect(screen.getByTestId("labels").textContent).toBe("open"));
   });

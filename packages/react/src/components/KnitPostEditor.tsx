@@ -10,13 +10,18 @@ import type {
 import type { KnitEditorVariant } from "@webbel/knit-editor";
 import { type ReactNode, useCallback, useId, useState } from "react";
 import { useKnitMessages, useKnitSession } from "../context/KnitProvider";
+import {
+  type KnitComposerDefaultValues,
+  type KnitComposerFieldVisibilityOptions,
+  normalizeFieldVisibilityOptions,
+} from "../hooks/useKnitComposer";
 import { Composer, useComposerContext } from "../primitives/Composer";
 import { KnitCollectionPicker } from "./KnitCollectionPicker";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitImageLightbox } from "./KnitImageLightbox";
 import { KnitSpaceWritePaused } from "./KnitSpaceWritePaused";
 
-export interface KnitPostEditorProps {
+interface KnitPostEditorBaseProps {
   /** Key of the space to post to. Required for new posts (the existing post's space when editing) */
   space?: KnitSpaceKey;
   initialPost?: KnitActivePost | null;
@@ -36,6 +41,10 @@ export interface KnitPostEditorProps {
   availableTags?: KnitTagSummary[];
   /** Custom auto-tag function */
   resolveAutoTags?: KnitAutoTagResolver;
+  /** Preset values for a new post (ignored when editing). See `KnitComposerDefaultValues` */
+  defaultValues?: KnitComposerDefaultValues;
+  /** Whether to show the save-as-draft button (default: true). Site admins only, as before */
+  showDraftButton?: boolean;
   onSaved: (post: KnitActivePost) => void;
   onCancel?: () => void;
   /** Placeholder of the title input. Takes precedence over `messages.postEditor.titlePlaceholder` */
@@ -51,6 +60,13 @@ export interface KnitPostEditorProps {
   children?: ReactNode;
 }
 
+/**
+ * Props of `PostEditor`. Field visibility is exclusive: set `visibleFields` (allowlist, `[]` hides
+ * every built-in field) or `hiddenFields` (denylist), not both. See
+ * `KnitComposerFieldVisibilityOptions`
+ */
+export type KnitPostEditorProps = KnitPostEditorBaseProps & KnitComposerFieldVisibilityOptions;
+
 function PostEditorInner({
   initialPost,
   collectionPrefix,
@@ -59,6 +75,7 @@ function PostEditorInner({
   titlePlaceholder,
   bodyPlaceholder,
   tagInputPlaceholder,
+  showDraftButton,
   children,
 }: {
   initialPost?: KnitActivePost | null;
@@ -68,6 +85,7 @@ function PostEditorInner({
   titlePlaceholder?: string;
   bodyPlaceholder?: string;
   tagInputPlaceholder?: string;
+  showDraftButton: boolean;
   children?: ReactNode;
 }) {
   const {
@@ -86,7 +104,9 @@ function PostEditorInner({
     restoreAutoTag,
     isSubmitting,
     planLocked,
-    postType,
+    fieldVisibility,
+    canEditExcerpt,
+    canEditAdminFields,
   } = useComposerContext();
 
   const commentsToggleId = useId();
@@ -118,29 +138,34 @@ function PostEditorInner({
         </span>
       </div>
 
-      <div className="knit-editor-fields">
-        <Composer.TitleInput
-          className="knit-input"
-          placeholder={titlePlaceholder ?? m.postEditor.titlePlaceholder}
-        />
-        {canAuthor ? (
-          <>
-            <Composer.SlugInput
-              className="knit-input knit-input-sm"
-              placeholder={m.postEditor.slugPlaceholder}
-            />
+      {fieldVisibility.title ||
+      (canAuthor && (fieldVisibility.slug || fieldVisibility.collection)) ? (
+        <div className="knit-editor-fields">
+          <Composer.TitleInput
+            className="knit-input"
+            placeholder={titlePlaceholder ?? m.postEditor.titlePlaceholder}
+          />
+          {canAuthor ? (
+            <>
+              <Composer.SlugInput
+                className="knit-input knit-input-sm"
+                placeholder={m.postEditor.slugPlaceholder}
+              />
 
-            <KnitCollectionPicker
-              value={effectiveCollection}
-              onChange={setCollection}
-              availableCollections={effectiveCollections}
-              lockedPrefix={normalizedLockedCollection ? undefined : collectionPrefix}
-              readOnly={Boolean(normalizedLockedCollection)}
-              disabled={isSubmitting}
-            />
-          </>
-        ) : null}
-      </div>
+              {fieldVisibility.collection ? (
+                <KnitCollectionPicker
+                  value={effectiveCollection}
+                  onChange={setCollection}
+                  availableCollections={effectiveCollections}
+                  lockedPrefix={normalizedLockedCollection ? undefined : collectionPrefix}
+                  readOnly={Boolean(normalizedLockedCollection)}
+                  disabled={isSubmitting}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {children}
 
@@ -156,7 +181,7 @@ function PostEditorInner({
 
       {canAuthor ? (
         <>
-          {postType?.builtinFields.tags === "none" ? null : (
+          {!fieldVisibility.tags ? null : (
             <div className="knit-tag-editor">
               <div className="knit-tag-editor-header">
                 <span className="knit-field-label">{m.postEditor.tagsLabel}</span>
@@ -252,22 +277,30 @@ function PostEditorInner({
             </div>
           )}
 
-          <label htmlFor={commentsToggleId} className="knit-checkbox-row">
-            <span>{m.postEditor.replyPolicyLabel}</span>
-            <Composer.ReplyPolicySelect id={commentsToggleId} className="knit-input knit-select" />
-          </label>
-          <div className="knit-editor-fields">
-            <Composer.ExcerptInput
-              className="knit-input"
-              placeholder={m.postEditor.excerptPlaceholder}
-              aria-label={m.postEditor.excerptLabel}
-            />
-            <Composer.AdminLabelsInput
-              className="knit-input knit-input-sm"
-              placeholder={m.postEditor.adminLabelsPlaceholder}
-              aria-label={m.postEditor.adminLabelsLabel}
-            />
-          </div>
+          {fieldVisibility.replyPolicy ? (
+            <label htmlFor={commentsToggleId} className="knit-checkbox-row">
+              <span>{m.postEditor.replyPolicyLabel}</span>
+              <Composer.ReplyPolicySelect
+                id={commentsToggleId}
+                className="knit-input knit-select"
+              />
+            </label>
+          ) : null}
+          {(canEditExcerpt && fieldVisibility.excerpt) ||
+          (canEditAdminFields && fieldVisibility.adminLabels) ? (
+            <div className="knit-editor-fields">
+              <Composer.ExcerptInput
+                className="knit-input"
+                placeholder={m.postEditor.excerptPlaceholder}
+                aria-label={m.postEditor.excerptLabel}
+              />
+              <Composer.AdminLabelsInput
+                className="knit-input knit-input-sm"
+                placeholder={m.postEditor.adminLabelsPlaceholder}
+                aria-label={m.postEditor.adminLabelsLabel}
+              />
+            </div>
+          ) : null}
         </>
       ) : null}
 
@@ -275,7 +308,7 @@ function PostEditorInner({
 
       <div className="knit-editor-actions">
         <Composer.Cancel className="knit-btn knit-btn-ghost">{m.common.cancel}</Composer.Cancel>
-        {canAuthor ? (
+        {canAuthor && showDraftButton ? (
           <Composer.Submit status="draft" className="knit-btn knit-btn-secondary">
             {({ isSubmitting: busy }) => (busy ? m.common.saving : m.postEditor.saveDraft)}
           </Composer.Submit>
@@ -305,6 +338,10 @@ export function KnitPostEditor({
   availableCollections,
   availableTags,
   resolveAutoTags,
+  visibleFields,
+  hiddenFields,
+  defaultValues,
+  showDraftButton = true,
   onSaved,
   onCancel,
   titlePlaceholder,
@@ -331,6 +368,8 @@ export function KnitPostEditor({
         availableCollections={availableCollections}
         availableTags={availableTags}
         resolveAutoTags={resolveAutoTags}
+        {...normalizeFieldVisibilityOptions(visibleFields, hiddenFields)}
+        defaultValues={defaultValues}
         onSaved={onSaved}
         onCancel={onCancel}
         className="knit-editor"
@@ -343,6 +382,7 @@ export function KnitPostEditor({
           titlePlaceholder={titlePlaceholder}
           bodyPlaceholder={bodyPlaceholder}
           tagInputPlaceholder={tagInputPlaceholder}
+          showDraftButton={showDraftButton}
         >
           {children}
         </PostEditorInner>

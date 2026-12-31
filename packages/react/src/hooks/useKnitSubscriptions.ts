@@ -5,6 +5,8 @@ import type {
   KnitSubscription,
   KnitSubscriptionTargetType,
 } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
+import type { KnitSubscriptionDefaults } from "@webbel/knit-ui-shared/internal";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import {
   useKnitMessages,
@@ -13,20 +15,23 @@ import {
   useKnitSpaces,
   useKnitSubscriptionsCache,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { useSessionKey } from "./useOnSessionChange";
 
-export interface KnitSubscriptionDefaults {
-  emailEnabled: boolean;
-  pushEnabled: boolean;
-}
+export type { KnitSubscriptionDefaults } from "@webbel/knit-ui-shared/internal";
 
 export interface UseKnitSubscriptionsResult {
   items: KnitSubscription[];
   defaults: KnitSubscriptionDefaults;
   isLoading: boolean;
+  /**
+   * Whether the signed-in user's subscriptions have been fetched. Until then `items` is empty even
+   * if the user is subscribed, and a write would overwrite channels that are not known yet.
+   */
+  isLoaded: boolean;
   isUpdating: boolean;
   error: string | null;
+  /** Drops `error` (shared by all components) */
+  clearError: () => void;
   refresh: () => Promise<void>;
   putSubscription: (input: KnitPutSubscriptionInput) => Promise<KnitSubscription | null>;
   deleteSubscription: (id: string) => Promise<boolean>;
@@ -84,8 +89,10 @@ export function useKnitSubscriptions(): UseKnitSubscriptionsResult {
     items: snapshot.items,
     defaults: snapshot.defaults,
     isLoading: snapshot.isLoading,
+    isLoaded: userId !== null && snapshot.loadedUserKey === userId,
     isUpdating: snapshot.isUpdating,
     error: snapshot.error,
+    clearError: cache.clearError,
     refresh,
     putSubscription,
     deleteSubscription,
@@ -112,8 +119,12 @@ export interface UseKnitSubscriptionResult {
   canPromptLogin: boolean;
   isSubscribed: boolean;
   isLoading: boolean;
+  /** See `useKnitSubscriptions().isLoaded` */
+  isLoaded: boolean;
   isUpdating: boolean;
   error: string | null;
+  clearError: () => void;
+  refresh: () => Promise<void>;
   subscribe: (channels?: { emailEnabled?: boolean; pushEnabled?: boolean }) => Promise<boolean>;
   updateChannels: (channels: { emailEnabled: boolean; pushEnabled: boolean }) => Promise<boolean>;
   unsubscribe: () => Promise<boolean>;
@@ -126,8 +137,18 @@ export function useKnitSubscription(
   const site = useKnitSite();
   const { user, isAuthenticated } = useKnitSession();
   const { spaces, getSpace } = useKnitSpaces();
-  const { items, defaults, isLoading, isUpdating, error, putSubscription, deleteSubscription } =
-    useKnitSubscriptions();
+  const {
+    items,
+    defaults,
+    isLoading,
+    isLoaded,
+    isUpdating,
+    error,
+    clearError,
+    refresh,
+    putSubscription,
+    deleteSubscription,
+  } = useKnitSubscriptions();
 
   const subscription = useMemo(
     () => items.find((s) => s.targetType === targetType && s.targetId === targetId) ?? null,
@@ -268,8 +289,11 @@ export function useKnitSubscription(
     canPromptLogin,
     isSubscribed: subscription !== null,
     isLoading,
+    isLoaded,
     isUpdating,
     error,
+    clearError,
+    refresh,
     subscribe,
     updateChannels,
     unsubscribe,

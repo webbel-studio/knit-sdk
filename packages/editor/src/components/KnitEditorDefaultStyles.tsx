@@ -19,7 +19,8 @@ export function KnitEditorDefaultStyles({
     style.setAttribute("data-knit-editor-styles", "");
     style.setAttribute("nonce", styleNonce);
     style.textContent = KNIT_EDITOR_DEFAULT_STYLES;
-    document.head.appendChild(style);
+    // First in <head>, so on equal specificity the site's own stylesheets win
+    document.head.prepend(style);
   }, [injectStyles, styleNonce]);
 
   if (!injectStyles) return null;

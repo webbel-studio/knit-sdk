@@ -321,4 +321,44 @@ describe("KnitMarkdownEditor (real browser UX)", () => {
       .poll(() => screen.getByTestId("raw-markdown-output").textContent)
       .toBe("# First\n\nSecond paragraph\n\n> Third quote");
   });
+
+  it("inherits the host font, including toolbar buttons, and follows --knit-font-sans when set", async () => {
+    const { container } = render(
+      <div data-testid="host" style={{ fontFamily: "HostFont, serif" }}>
+        <BrowserHarness initialValue="Body" />
+      </div>,
+    );
+    const fontOf = (selector: string) => {
+      const element = container.querySelector(selector);
+      if (!element) throw new Error(`expected ${selector}`);
+      return getComputedStyle(element).fontFamily;
+    };
+    const selectors = [".knit-md-editor", "[data-knit-preview-text='true']", ".knit-md-tool-btn"];
+
+    for (const selector of selectors) expect(fontOf(selector)).toBe("HostFont, serif");
+
+    // The editing textarea and the link URL input are form controls too
+    await userEvent.click(
+      container.querySelector("[data-knit-preview-text='true']") as HTMLElement,
+    );
+    const textarea = (await screen.findByRole("textbox", {
+      name: "Markdown editor",
+    })) as HTMLTextAreaElement;
+    textarea.setSelectionRange(0, 4);
+    expect(fontOf(".knit-md-textarea")).toBe("HostFont, serif");
+
+    await userEvent.click(screen.getByRole("button", { name: "Insert link" }));
+    await screen.findByLabelText("Link URL");
+    expect(fontOf(".knit-md-link-input")).toBe("HostFont, serif");
+
+    screen.getByTestId("host").style.setProperty("--knit-font-sans", "ChosenFont, serif");
+    // The preview text is replaced by the textarea while editing, so it drops out here
+    const editingSelectors = [
+      ".knit-md-editor",
+      ".knit-md-tool-btn",
+      ".knit-md-textarea",
+      ".knit-md-link-input",
+    ];
+    for (const selector of editingSelectors) expect(fontOf(selector)).toBe("ChosenFont, serif");
+  });
 });

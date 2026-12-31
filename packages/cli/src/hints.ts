@@ -126,6 +126,31 @@ export const HINTS: Record<string, HintEntry> = {
     retryable: false,
   },
 
+  // Cache revalidation (knit sites revalidate)
+  REVALIDATE_NOT_CONFIGURED: {
+    hint: "No revalidation URL is saved for this site. A person (the owner) has to save it in the Knit console (the cache refresh card in the site settings).",
+    retryable: false,
+  },
+  REVALIDATE_SECRET_KEY_REQUIRED: {
+    hint: "The site has no secret key to sign notifications. The owner has to issue one in the Knit console and set it on the site.",
+    retryable: false,
+  },
+  REVALIDATE_ORIGIN_NOT_ALLOWED: {
+    hint: "The origin of the saved revalidation URL is no longer in the site's allowed origins. Add it (`knit sites origins add --origin <url>`), or the owner saves a new URL in the console.",
+    retryable: false,
+  },
+  REVALIDATE_URL_INVALID: {
+    hint: "The saved revalidation URL can't be used (details.error). The owner has to save a new URL in the console.",
+    retryable: false,
+  },
+  REVALIDATE_REDIRECTED: {
+    hint: "The site answered with a redirect, which is not followed. The owner has to save the final URL in the console.",
+    retryable: false,
+  },
+  REVALIDATE_TEST_FAILED: {
+    hint: "The site did not accept the test notification (details.error). Check that the revalidation route is deployed and reachable, and that KNIT_SECRET_KEY on the site is the current secret key.",
+  },
+
   // Input
   CLI_USAGE: { hint: "Check the command with --help.", retryable: false },
   CLI_UNKNOWN_COMMAND: {
@@ -214,7 +239,28 @@ export const HINTS: Record<string, HintEntry> = {
     retryable: false,
   },
   POST_TYPE_FIELD_NOT_RETIRED: {
-    hint: "Only values of retired fields can be purged.",
+    hint: "Only values under keys the type does not use can be purged.",
+    retryable: false,
+  },
+  POST_TYPE_POSTS_CHANGED: {
+    hint: "Posts were created or edited while the change was being applied. Nothing was written. Run the command again.",
+    retryable: true,
+  },
+  POST_TYPE_HIDDEN_VALUES_CHANGED: {
+    hint: "The post types or the number of posts with a value under this key changed since they were confirmed. A person can check the count in the console and delete again.",
+    retryable: false,
+  },
+  POST_TYPE_MIGRATION_UNCONFIRMED: {
+    hint: "Some existing posts will look different: they move to a new type, or an added field shows values already stored (details.migrations, details.revealedValues). If that is intended, run `knit types diff` (or `spaces update --dry-run`) and pass its confirmationToken as --confirm-migration <token>. details.reason `changed` means the impact differs from what was confirmed.",
+    retryable: false,
+  },
+  POST_TYPE_REQUIRED_DEFAULT_MISSING: {
+    hint: 'Existing posts move to this type, so every required field needs a default. Add "default" to the field in knit/post-types.json (or make it optional) and push it first.',
+    next: ["knit types pull", "knit types diff"],
+    retryable: false,
+  },
+  POST_TYPE_FIELD_KEY_RETIRED: {
+    hint: "The key belonged to a removed field. Use another key, or have a person purge the old values in the console first.",
     retryable: false,
   },
   POST_TYPE_UNKNOWN_TYPE: {

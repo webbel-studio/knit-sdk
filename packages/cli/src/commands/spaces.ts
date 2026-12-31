@@ -17,6 +17,16 @@ import {
   str,
 } from "../command";
 import { CliError, EXIT } from "../errors";
+import {
+  CONFIRM_MIGRATION_FLAG,
+  type SpaceMigration,
+  confirmFlagWith,
+  confirmationOf,
+  needsMigrationConfirmation,
+  previewNext,
+  withConfirmFlag,
+  withSummaries,
+} from "../migrations";
 import { suggest } from "../suggest";
 
 interface ConsoleSpace {
@@ -25,6 +35,8 @@ interface ConsoleSpace {
   readableBy: string;
   lockedMode: string;
   postCount: number;
+  /** Root posts whose type differs from the space's (absent on older APIs) */
+  mismatchedPostCount?: number;
 }
 
 const SETTINGS_OPTIONS: Record<string, OptionSpec> = {
@@ -83,28 +95,6 @@ async function listSpaces(ctx: Context): Promise<{ spaces: ConsoleSpace[]; postT
   return api.manage("GET", `/sites/${encodeURIComponent(siteId)}/spaces`);
 }
 
-/** Adds the flag that confirms the change, and the command to run with it, to a 409 from the API */
-async function withConfirmFlag<T>(
-  code: string,
-  flagName: string,
-  command: string | undefined,
-  call: () => Promise<T>,
-): Promise<T> {
-  try {
-    return await call();
-  } catch (error) {
-    if (error instanceof CliError && error.code === code) {
-      throw new CliError(error.code, error.message, {
-        exitCode: error.exitCode,
-        details: { ...error.details, flag: flagName },
-        next: command ? [command] : [],
-        hint: error.hint,
-      });
-    }
-    throw error;
-  }
-}
-
 /** Throws CLI_SPACE_UNKNOWN with close names when the key does not exist */
 export function unknownSpace(key: string, keys: string[]): CliError {
   return new CliError("CLI_SPACE_UNKNOWN", `No space "${key}".`, {
@@ -118,7 +108,7 @@ const spacesList: CommandSpec = {
   summary: "List spaces with their post types and settings",
   usage: "knit spaces list",
   output:
-    '{ "spaces": [{ "key", "name", "rootType", "replyTypes", "defaultReplyType", "readableBy", "writableBy", "lockedMode", "postCount", ... }], "postTypes": [...] }',
+    '{ "spaces": [{ "key", "name", "rootType", "replyTypes", "defaultReplyType", "readableBy", "writableBy", "lockedMode", "postCount", "mismatchedPostCount", ... }], "postTypes": [...] }. mismatchedPostCount: posts still of another type; `spaces update <key> --root-type <rootType>` moves them',
   async run(ctx) {
     return { data: await listSpaces(ctx) };
   },
@@ -154,8 +144,10 @@ const spacesCreate: CommandSpec = {
 
 const spacesUpdate: CommandSpec = {
   path: ["spaces", "update"],
-  summary: "Change a space. Making it readable by more people needs --confirm-widen",
-  usage: "knit spaces update <key> [--name ...] [--readable-by ...] [--confirm-widen] [...]",
+  summary:
+    "Change a space. --root-type also moves existing posts to that type (even the current one). --confirm-widen and --confirm-migration confirm changes that affect existing posts",
+  usage:
+    "knit spaces update <key> [--name ...] [--root-type ...] [--readable-by ...] [--confirm-widen] [--confirm-migration <token>] [...]",
   positionals: 1,
   writes: true,
   options: {
@@ -163,6 +155,11 @@ const spacesUpdate: CommandSpec = {
     "confirm-widen": {
       type: "boolean",
       description: "Confirm that existing posts become readable by more people",
+    },
+    "confirm-migration": {
+      type: "string",
+      description:
+        "The confirmationToken from --dry-run: confirms that existing posts moving to the --root-type will be shown differently",
     },
     "confirmed-from-readable-by": {
       type: "string",
@@ -177,9 +174,10 @@ const spacesUpdate: CommandSpec = {
   examples: [
     "knit spaces update blog --name Articles",
     "knit spaces update members --readable-by public --confirm-widen",
+    "knit spaces update instagram --root-type instagramPost --dry-run",
   ],
   output:
-    '{ "space": { ... } }. Without --confirm-widen a widening change exits 4 with the affected counts',
+    '{ "space": { ... }, "migrations"? }. Without --confirm-widen a widening change exits 4 with the affected counts; without --confirm-migration posts that would look different exit 4 with details.migrations',
   async run(ctx, args) {
     const key = positional(args, 0, "key");
     const body = await settingsBody(ctx, args);
@@ -202,7 +200,10 @@ const spacesUpdate: CommandSpec = {
         lockedMode: fromLocked ?? space.lockedMode,
       };
     }
+    const confirmMigration = confirmationOf(args, previewNext(ctx.argv));
+    if (confirmMigration) body.confirmMigration = confirmMigration;
     const api = await ctx.api();
+    const readsStdin = str(args, "input") === "-";
     if (ctx.dryRun) {
       // The server checks everything (plan, consistency, widening with the affected counts) and writes nothing
       const preview = await api.manage<{
@@ -210,33 +211,78 @@ const spacesUpdate: CommandSpec = {
         requiresConfirmation: boolean;
         postCount?: number;
         replyCount?: number;
+        migrations?: SpaceMigration[];
+        violations?: unknown[];
+        confirmationToken?: string | null;
       }>("PATCH", `/sites/${encodeURIComponent(siteId)}/spaces/${encodeURIComponent(key)}`, {
         ...body,
         dryRun: true,
       });
+      const flags = [
+        ...(preview.requiresConfirmation ? ["--confirm-widen"] : []),
+        ...(needsMigrationConfirmation(preview.migrations) &&
+        (confirmMigration === undefined ||
+          (typeof preview.confirmationToken === "string" &&
+            confirmMigration !== preview.confirmationToken))
+          ? [CONFIRM_MIGRATION_FLAG]
+          : []),
+      ];
+      const next =
+        flags.includes(CONFIRM_MIGRATION_FLAG) && !readsStdin
+          ? confirmFlagWith(preview.confirmationToken)
+          : null;
       return {
+        ...(next
+          ? {
+              next: [`knit ${ctx.argvForNext(CONFIRM_MIGRATION_FLAG, "--dry-run")} ${next}`],
+            }
+          : {}),
         data: {
           ...preview,
+          ...(preview.migrations ? { migrations: withSummaries(preview.migrations) } : {}),
           current: space,
-          ...(preview.requiresConfirmation ? { flag: "--confirm-widen" } : {}),
+          ...(flags.length > 0 ? { requiresConfirmation: true, flag: flags[0], flags } : {}),
           request: { method: "PATCH", path: `/manage/sites/${siteId}/spaces/${key}`, body },
         },
       };
     }
-    const readsStdin = str(args, "input") === "-";
     // The retry keeps the settings the person saw, so a change made meanwhile stops it (SPACE_SETTINGS_CHANGED)
     const retry = readsStdin
       ? undefined
       : `knit ${ctx.argvForNext()} --confirm-widen --confirmed-from-readable-by ${space.readableBy} --confirmed-from-locked-mode ${space.lockedMode}`;
-    return {
-      data: await withConfirmFlag("SPACE_WIDEN_UNCONFIRMED", "--confirm-widen", retry, () =>
-        api.manage(
-          "PATCH",
-          `/sites/${encodeURIComponent(siteId)}/spaces/${encodeURIComponent(key)}`,
-          body,
-        ),
-      ),
+    // The API asks for one confirmation at a time: the second retry keeps the flags already given
+    const retryMigration = (details: Record<string, unknown>) => {
+      const flag = confirmFlagWith(details.confirmationToken);
+      return readsStdin || !flag
+        ? undefined
+        : `knit ${ctx.argvForNext(CONFIRM_MIGRATION_FLAG)} ${flag}`;
     };
+    const data = await withConfirmFlag(
+      "POST_TYPE_MIGRATION_UNCONFIRMED",
+      CONFIRM_MIGRATION_FLAG,
+      retryMigration,
+      () =>
+        withConfirmFlag("SPACE_WIDEN_UNCONFIRMED", "--confirm-widen", retry, () =>
+          api.manage<{ space: unknown; migrations?: SpaceMigration[] }>(
+            "PATCH",
+            `/sites/${encodeURIComponent(siteId)}/spaces/${encodeURIComponent(key)}`,
+            body,
+          ),
+        ),
+    );
+    if (data.migrations) return { data: { ...data, migrations: withSummaries(data.migrations) } };
+    // An API without migrations ignores what it does not know and changes only the type
+    if (body.rootType !== undefined) {
+      return {
+        data: {
+          ...data,
+          warnings: [
+            "The API did not report migrations: it may be older than this CLI, and existing posts were not moved to the new type. Update the API and run the command again.",
+          ],
+        },
+      };
+    }
+    return { data };
   },
 };
 

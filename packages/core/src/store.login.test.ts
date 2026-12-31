@@ -249,4 +249,32 @@ describe("KnitStore.loginWithPopup", () => {
     expect(Date.now() - closedAt).toBeLessThan(1000);
     expect(exchange).not.toHaveBeenCalled();
   });
+
+  it("appends login_hint and auth_method query params when provided", async () => {
+    const { store, popup } = setup();
+    const login = store.loginWithPopup({
+      loginHint: "  User@Example.COM  ",
+      authMethod: "email_otp",
+    });
+    await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
+    const url = popupUrl(popup);
+    expect(url.searchParams.get("login_hint")).toBe("User@Example.COM");
+    expect(url.searchParams.get("auth_method")).toBe("email_otp");
+    popup.closed = true;
+    await expect(login).rejects.toMatchObject({ code: "LOGIN_CANCELLED" });
+  });
+
+  it("ignores empty or whitespace-only loginHint and non-email_otp authMethod", async () => {
+    const { store, popup } = setup();
+    const login = store.loginWithPopup({
+      loginHint: "   ",
+      authMethod: "other" as "email_otp",
+    });
+    await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
+    const url = popupUrl(popup);
+    expect(url.searchParams.has("login_hint")).toBe(false);
+    expect(url.searchParams.has("auth_method")).toBe(false);
+    popup.closed = true;
+    await expect(login).rejects.toMatchObject({ code: "LOGIN_CANCELLED" });
+  });
 });

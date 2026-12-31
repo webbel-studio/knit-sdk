@@ -1,7 +1,7 @@
 "use client";
 
+import { cn } from "@webbel/knit-ui-shared";
 import { useKnitMessages, useKnitSession, useKnitSite } from "../context/KnitProvider";
-import { cn } from "../utils/cn";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 
 export interface KnitUpgradeNoticeProps {

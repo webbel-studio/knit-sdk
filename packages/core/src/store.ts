@@ -61,6 +61,16 @@ export interface LoginPopupOptions {
    * If unset or unsupported, the reader's browser Accept-Language is used (English if none).
    */
   locale?: string;
+  /**
+   * Email address to prefill or target in the login popup (OIDC standard `login_hint`).
+   * Empty or whitespace-only strings are ignored.
+   */
+  loginHint?: string;
+  /**
+   * Restrict the popup authentication method.
+   * When set to `"email_otp"` together with a valid `loginHint`, the popup shows only the email verification code flow.
+   */
+  authMethod?: "email_otp";
 }
 
 type Listener = () => void;
@@ -201,6 +211,13 @@ export class KnitStore {
       const locale = options.locale?.trim();
       if (locale) {
         popupUrl.searchParams.set("ui_locales", locale);
+      }
+      const loginHint = options.loginHint?.trim();
+      if (loginHint) {
+        popupUrl.searchParams.set("login_hint", loginHint);
+      }
+      if (options.authMethod === "email_otp") {
+        popupUrl.searchParams.set("auth_method", options.authMethod);
       }
 
       if (popupWindow.closed) {

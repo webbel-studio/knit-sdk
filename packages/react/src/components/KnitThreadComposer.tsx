@@ -1,6 +1,6 @@
 "use client";
 
-import type { KnitAttachment } from "@webbel/knit-core";
+import type { KnitActivePost, KnitAttachment } from "@webbel/knit-core";
 import type { KnitEditorVariant } from "@webbel/knit-editor";
 import { type ReactNode, useCallback, useState } from "react";
 import { useKnitMessages } from "../context/KnitProvider";
@@ -12,15 +12,16 @@ import { KnitImageLightbox } from "./KnitImageLightbox";
 export interface KnitThreadComposerProps {
   postId: string;
   parentId?: string | null;
-  editTargetId?: string | null;
-  initialBody?: string;
-  initialAttachments?: KnitAttachment[];
+  /**
+   * Existing reply being edited (edit mode). The composer starts over when another reply is
+   * given
+   */
+  initialPost?: KnitActivePost | null;
   placeholder?: string;
   /** Text of the submit button. Defaults to `messages.comments.submit` */
   submitLabel?: ReactNode;
   /** Text of the submit button for a signed-out reader. Defaults to `messages.comments.loginToComment` */
   loginToComment?: ReactNode;
-  isEditMode?: boolean;
   onSubmit: (payload: { body: string; attachments: KnitAttachment[] }) => Promise<void>;
   onCancel?: () => void;
   /** Toolbar tools of the comment and reply editors (default: "compact"). See `resolveEditorTools` */
@@ -37,13 +38,10 @@ function ThreadComposerUnauthHint() {
 export function KnitThreadComposer({
   postId,
   parentId = null,
-  editTargetId = null,
-  initialBody,
-  initialAttachments,
+  initialPost = null,
   placeholder,
   submitLabel,
   loginToComment,
-  isEditMode = false,
   onSubmit,
   onCancel,
   editorVariant = "compact",
@@ -61,10 +59,8 @@ export function KnitThreadComposer({
       <KnitDefaultStyles />
       <Composer.Root
         parentId={parentId ?? postId}
-        editTargetId={isEditMode ? (editTargetId ?? "__edit__") : null}
-        initialBody={initialBody}
-        initialAttachments={initialAttachments}
-        persistDraft={!isEditMode}
+        initialPost={initialPost}
+        persistDraft={!initialPost}
         draftScope={{ postId, parentId }}
         onSubmit={async (payload) => {
           await onSubmit({ body: payload.body, attachments: payload.attachments });

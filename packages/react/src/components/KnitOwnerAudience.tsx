@@ -1,10 +1,10 @@
 "use client";
 
+import { formatDate } from "@webbel/knit-ui-shared";
 import { useId, useState } from "react";
 import { useKnitLocale, useKnitMessages } from "../context/KnitProvider";
 import { useKnitAudience } from "../hooks/useKnitAudience";
 import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
-import { formatDate } from "../utils/format";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitUpgradeNotice } from "./KnitUpgradeNotice";
 

@@ -7,10 +7,10 @@ import {
   type KnitSiteBootstrapResponse,
   saveReplyDraft,
 } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
-import { spaceTypes } from "../testing/postTypes";
 import { validateMediaFile } from "./media";
 import { useKnitCollectionPicker } from "./useKnitCollectionPicker";
 import { useKnitComposer } from "./useKnitComposer";

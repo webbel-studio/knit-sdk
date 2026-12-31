@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { KnitClient } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider, useKnitAuth } from "../context/KnitProvider";
-import { spaceTypes } from "../testing/postTypes";
 import { SiteAdmin } from "./SiteAdmin";
 
 afterEach(cleanup);

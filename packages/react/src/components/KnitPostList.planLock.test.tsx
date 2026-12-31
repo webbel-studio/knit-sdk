@@ -1,11 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
 import { SiteAdmin } from "../primitives/SiteAdmin";
 import { openPostMenu } from "../testing/openPostMenu";
-import { spaceTypes } from "../testing/postTypes";
 import { KnitPostList } from "./KnitPostList";
 
 afterEach(cleanup);

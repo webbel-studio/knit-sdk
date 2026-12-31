@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
 import { saveReplyDraft } from "@webbel/knit-core";
+import { REPLY_POST_TYPE, rootPostType } from "@webbel/knit-ui-shared/testing";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider, useKnitSession } from "../context/KnitProvider";
 import { Composer } from "../primitives/Composer";
-import { REPLY_POST_TYPE, rootPostType } from "../testing/postTypes";
 import { type KnitComposerSubmitPayload, useKnitComposer } from "./useKnitComposer";
 
 afterEach(() => {

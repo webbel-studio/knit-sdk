@@ -2,11 +2,10 @@
 
 import type { KnitAttachment, KnitPost, KnitUserProfile } from "@webbel/knit-core";
 import type { KnitEditorVariant } from "@webbel/knit-editor";
+import { cn, formatDate, getInitials } from "@webbel/knit-ui-shared";
 import { type ReactNode, Suspense, lazy, useCallback, useState } from "react";
 import { useKnitCustomization, useKnitLocale, useKnitMessages } from "../context/KnitProvider";
 import { PostThread, usePostThreadContext } from "../primitives/PostThread";
-import { cn } from "../utils/cn";
-import { formatDate, getInitials } from "../utils/format";
 import {
   type KnitCountLabel,
   type KnitLabel,
@@ -395,7 +394,7 @@ function ThreadSectionInner({
             <PostThread.List>
               {(node, ctx) => (
                 <div key={node.id} className="knit-comment-thread">
-                  {ctx.isEditing ? (
+                  {ctx.isEditing && !node.isDeleted ? (
                     <div
                       className={cn(
                         "knit-comment-edit-wrap",
@@ -406,11 +405,8 @@ function ThreadSectionInner({
                         editorVariant={editorVariant}
                         postId={post.id}
                         parentId={node.parentId === post.id ? null : node.parentId}
-                        editTargetId={node.id}
-                        initialBody={node.body ?? ""}
-                        initialAttachments={node.attachments}
+                        initialPost={node}
                         submitLabel={m.comments.editSubmit}
-                        isEditMode
                         onSubmit={(payload) =>
                           handleUpdateComment(node.id, payload, ctx.cancelEdit)
                         }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { KnitBlockedUser, KnitPendingReply, KnitReport } from "@webbel/knit-core";
+import { cn, formatDate, resolvePostHref } from "@webbel/knit-ui-shared";
 import { type FormEvent, useCallback, useState } from "react";
 import {
   useKnitCustomization,
@@ -13,8 +14,6 @@ import {
   type KnitOwnerReportAction,
   useKnitModeration,
 } from "../hooks/useKnitModeration";
-import { cn } from "../utils/cn";
-import { formatDate, resolvePostHref } from "../utils/format";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitImageLightbox } from "./KnitImageLightbox";
 import { KnitMarkdown } from "./KnitMarkdown";

@@ -10,6 +10,16 @@ import { type CommandSpec, type Context, bool } from "../command";
 import { DEFAULT_TYPES_DTS, DEFAULT_TYPES_FILE } from "../config";
 import { CliError, EXIT } from "../errors";
 import { jsonLines, lineOf } from "../jsonLocate";
+import {
+  CONFIRM_MIGRATION_FLAG,
+  type RevealedValue,
+  type SpaceMigration,
+  confirmFlagWith,
+  confirmationOf,
+  needsMigrationConfirmation,
+  withConfirmFlag,
+  withSummaries,
+} from "../migrations";
 
 /** `knit/post-types.json`: the definition and the revision it was pulled at */
 interface TypesFile {
@@ -53,6 +63,12 @@ interface ImportResult {
   revision: number;
   changes: ImportChange[];
   violations: ImportViolation[];
+  /** Existing posts that move because a space's root type changes (absent on older APIs) */
+  migrations?: SpaceMigration[];
+  /** Stored values that added fields would show (absent on older APIs) */
+  revealedValues?: RevealedValue[];
+  /** What to send back to confirm the change (null: nothing to confirm; absent on older APIs) */
+  confirmationToken?: string | null;
 }
 
 async function paths(ctx: Context) {
@@ -161,7 +177,14 @@ function locate(violations: ImportViolation[], text: string, fileName: string) {
 
 async function runImport(
   ctx: Context,
-  body: { baseRevision: number; allowRemovals: boolean; dryRun: boolean; definition: unknown },
+  body: {
+    baseRevision: number;
+    allowRemovals: boolean;
+    dryRun: boolean;
+    definition: unknown;
+    /** Only when --confirm-migration is given: older APIs refuse unknown keys */
+    confirmMigration?: string;
+  },
 ): Promise<ImportResult> {
   const api = await ctx.api();
   const siteId = await ctx.siteId();
@@ -270,7 +293,7 @@ const typesDiff: CommandSpec = {
   summary: "Show what `knit types push` would change, and every violation. Changes nothing",
   usage: "knit types diff",
   output:
-    '{ "revision", "changes": [{ "op", "target", "type"?, "field"?, "space"?, "removal"? }], "violations": [{ "path", "line", "file", "code", "message", "allowed"? }] }',
+    '{ "revision", "changes": [{ "op", "target", "type"?, "field"?, "space"?, "removal"? }], "violations": [{ "path", "line", "file", "code", "message", "allowed"? }], "migrations": [{ "space", "toType", "postCount", "defaults", "hidden", "replaced", "revealed", "slugUrlChanges", "idUrlChanges", "missingBuiltins", "requiresConfirmation", "summary", ... }], "revealedValues": [{ "type", "field", "count" }], "confirmationToken" }. migrations: existing posts that move to a new root type. revealedValues: stored values that fields added to a type would show',
   async run(ctx) {
     const { file, text, name } = await readTypesFile(ctx);
     const result = await runImport(ctx, {
@@ -280,11 +303,21 @@ const typesDiff: CommandSpec = {
       definition: file.definition,
     });
     const removals = result.changes.filter((change) => change.removal);
+    const migrations = withSummaries(result.migrations ?? []);
+    const flags = [
+      ...(removals.length > 0 ? ["--allow-removals"] : []),
+      ...(needsMigrationConfirmation(migrations) || (result.revealedValues?.length ?? 0) > 0
+        ? [confirmFlagWith(result.confirmationToken)].filter((flag) => flag !== null)
+        : []),
+    ];
     const next =
-      result.violations.length > 0 || result.changes.length === 0 ? [] : ["knit types push"];
+      result.violations.length > 0 || result.changes.length === 0
+        ? []
+        : [["knit types push", ...flags].join(" ")];
     return {
       data: {
         ...result,
+        migrations,
         violations: locate(result.violations, text, name),
         removals: removals.length,
       },
@@ -296,19 +329,25 @@ const typesDiff: CommandSpec = {
 const typesPush: CommandSpec = {
   path: ["types", "push"],
   summary: "Apply knit/post-types.json to the site, then update the revision and the .d.ts",
-  usage: "knit types push [--allow-removals]",
+  usage: "knit types push [--allow-removals] [--confirm-migration <token>]",
   writes: true,
   options: {
     "allow-removals": {
       type: "boolean",
       description: "Allow deleting types and retiring fields that are not in the file",
     },
+    "confirm-migration": {
+      type: "string",
+      description:
+        "The confirmationToken from `types diff`: confirms that existing posts will be shown differently (they move to a new root type, or an added field shows stored values)",
+    },
   },
   output:
-    '{ "revision", "changes": [...] }. Removals without --allow-removals exit 4 with details.removals',
+    '{ "revision", "changes": [...], "migrations": [...] }. Without --allow-removals removals exit 4 with details.removals; without --confirm-migration posts that would look different exit 4 with details.migrations and details.revealedValues',
   async run(ctx, args) {
     const { file, text, name } = await readTypesFile(ctx);
     const allowRemovals = bool(args, "allow-removals");
+    const confirmMigration = confirmationOf(args);
     // Check first, so removals and violations are reported together with file locations
     const check = await runImport(ctx, {
       baseRevision: file.revision,
@@ -328,37 +367,97 @@ const typesPush: CommandSpec = {
     }
     const removals = check.changes.filter((change) => change.removal);
     const needsFlag = removals.length > 0 && !allowRemovals;
+    const migrations = withSummaries(check.migrations ?? []);
+    const revealedValues = check.revealedValues ?? [];
+    const affected = needsMigrationConfirmation(migrations) || revealedValues.length > 0;
+    // A token for other content than what would happen now does not confirm it
+    const needsConfirm =
+      affected &&
+      (confirmMigration === undefined ||
+        (typeof check.confirmationToken === "string" &&
+          confirmMigration !== check.confirmationToken));
+    const confirmFlag = confirmFlagWith(check.confirmationToken);
+    const flags = [
+      ...(needsFlag ? ["--allow-removals"] : []),
+      ...(needsConfirm ? [CONFIRM_MIGRATION_FLAG] : []),
+    ];
     // --dry-run never fails for a missing confirmation flag: it reports what the flag would allow
     if (ctx.dryRun) {
       return {
         data: {
           dryRun: true,
           ...check,
-          ...(needsFlag ? { requiresConfirmation: true, flag: "--allow-removals", removals } : {}),
+          migrations,
+          ...(flags.length > 0 ? { requiresConfirmation: true, flag: flags[0], flags } : {}),
+          ...(needsFlag ? { removals } : {}),
         },
       };
     }
+    /** The command to run again, confirming `token` (or keeping the one given) */
+    const retryWith = (token: string | null) =>
+      [
+        "knit types push",
+        ...(allowRemovals || needsFlag ? ["--allow-removals"] : []),
+        ...(token ? [token] : []),
+      ].join(" ");
+    const retry = retryWith(
+      needsConfirm
+        ? confirmFlag
+        : confirmMigration
+          ? `${CONFIRM_MIGRATION_FLAG} ${confirmMigration}`
+          : null,
+    );
     if (needsFlag) {
       throw new CliError(
         "CLI_CONFIRM_REQUIRED",
         `The push deletes ${removals.length} type(s) or field(s) that are not in ${name}.`,
         {
           exitCode: EXIT.confirm,
-          details: { flag: "--allow-removals", removals },
-          hint: "Types missing from the file are deleted and fields are retired (their key cannot be reused). If that is intended, run again with --allow-removals.",
-          next: ["knit types push --allow-removals"],
+          details: {
+            flag: "--allow-removals",
+            removals,
+            ...(needsConfirm ? { flags, migrations, revealedValues } : {}),
+          },
+          hint: `Types missing from the file are deleted and fields are retired (their key cannot be reused). If that is intended, run again with --allow-removals.${needsConfirm ? " Existing posts will also be shown differently (details.migrations, details.revealedValues): that needs --confirm-migration." : ""}`,
+          next: [retry],
+        },
+      );
+    }
+    if (needsConfirm) {
+      throw new CliError(
+        "POST_TYPE_MIGRATION_UNCONFIRMED",
+        "Existing posts will be shown differently.",
+        {
+          details: {
+            flag: CONFIRM_MIGRATION_FLAG,
+            reason: confirmMigration === undefined ? "missing" : "changed",
+            migrations,
+            revealedValues,
+            confirmationToken: check.confirmationToken ?? null,
+          },
+          next: confirmFlag ? [retry] : ["knit types diff"],
         },
       );
     }
     if (check.changes.length === 0) {
-      return { data: { revision: check.revision, changes: [] } };
+      return {
+        data: { revision: check.revision, changes: [], migrations: [], revealedValues: [] },
+      };
     }
-    const applied = await runImport(ctx, {
-      baseRevision: file.revision,
-      allowRemovals,
-      dryRun: false,
-      definition: file.definition,
-    });
+    // The posts can change between the check and the apply: the API then asks for the confirmation itself
+    const applied = await withConfirmFlag(
+      "POST_TYPE_MIGRATION_UNCONFIRMED",
+      CONFIRM_MIGRATION_FLAG,
+      (details) => retryWith(confirmFlagWith(details.confirmationToken)),
+      () =>
+        runImport(ctx, {
+          baseRevision: file.revision,
+          allowRemovals,
+          dryRun: false,
+          definition: file.definition,
+          ...(confirmMigration ? { confirmMigration } : {}),
+        }),
+    );
     const target = await paths(ctx);
     // Read back what the site now holds, so the file is canonical and carries the new revision
     const api = await ctx.api();
@@ -373,6 +472,8 @@ const typesPush: CommandSpec = {
       data: {
         revision: applied.revision,
         changes: applied.changes,
+        migrations: withSummaries(applied.migrations ?? []),
+        revealedValues: applied.revealedValues ?? [],
         declarationsUpdated: target.declarations,
       },
     };

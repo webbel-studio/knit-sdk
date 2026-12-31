@@ -9,6 +9,7 @@ const CASES: [file: string, specifiers: string[]][] = [
   ["./KnitPostList.tsx", ["./KnitPostEditor", "./KnitOwnerPanel", "./KnitProfileModal"]],
   ["./KnitPostDetail.tsx", ["./KnitPostEditor", "./KnitOwnerPanel", "./KnitProfileModal"]],
   ["./KnitThreadSection.tsx", ["./KnitProfileModal", "./KnitReportModal"]],
+  ["../primitives/SubscriptionButton.tsx", ["./SubscriptionDialog"]],
 ];
 
 describe("lazy loading of editor-side components", () => {

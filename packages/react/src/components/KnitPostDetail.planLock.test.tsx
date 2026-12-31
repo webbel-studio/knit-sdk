@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
-import { spaceTypes } from "../testing/postTypes";
 import { KnitPostDetail } from "./KnitPostDetail";
 
 afterEach(cleanup);
@@ -102,7 +102,7 @@ function renderDetail(options: {
         ],
       });
     }
-    if (path === "/v1/posts/p") return json({ post });
+    if (path === "/v1/posts/pst_1") return json({ post });
     // Replies are fetched as listPosts({ rootId })
     if (path === "/v1/posts" && String(input).includes("rootId=")) {
       return json({ items: [REPLY], total: 1, page: 1, pageSize: 50, hasMore: false });

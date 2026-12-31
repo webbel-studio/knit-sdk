@@ -1,0 +1,68 @@
+{
+  "name": "@webbel/knit-ui-shared",
+  "version": "0.2.0",
+  "description": "Framework-free UI text, styles, and Markdown pipeline shared by the Knit SDK framework packages.",
+  "license": "MIT",
+  "homepage": "https://knit.webbel.net/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webbel-studio/knit-sdk.git",
+    "directory": "packages/ui-shared"
+  },
+  "bugs": {
+    "url": "https://github.com/webbel-studio/knit-sdk/issues"
+  },
+  "keywords": ["knit", "cms", "comments", "sdk", "messages", "markdown"],
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": ["*.css"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./internal": {
+      "types": "./dist/internal/index.d.ts",
+      "default": "./dist/internal/index.js"
+    },
+    "./locales/hu": {
+      "types": "./dist/locales/hu.d.ts",
+      "default": "./dist/locales/hu.js"
+    },
+    "./locales/ja": {
+      "types": "./dist/locales/ja.d.ts",
+      "default": "./dist/locales/ja.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./knit-sw.js": "./dist/knit-sw.js"
+  },
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "prepack": "npm run build",
+    "sync:styles": "node ./scripts/sync-styles.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@types/hast": "^3.0.4",
+    "@webbel/knit-core": "^0.2.0",
+    "@webbel/knit-editor": "^0.2.0",
+    "clsx": "^2.1.1",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5"
+  }
+}

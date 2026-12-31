@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
+import { DEFAULT_KNIT_MESSAGES, type KnitMessagesOverride } from "@webbel/knit-ui-shared";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
-import { DEFAULT_KNIT_MESSAGES, type KnitMessagesOverride } from "../messages";
 import { SiteAdmin } from "../primitives/SiteAdmin";
 import { openPostMenu } from "../testing/openPostMenu";
-import { spaceTypes } from "../testing/postTypes";
 import { KnitPostDetail } from "./KnitPostDetail";
 import { KnitPostList } from "./KnitPostList";
 import { KnitThreadSection } from "./KnitThreadSection";
@@ -126,8 +126,8 @@ function renderWith(children: ReactNode, messages?: KnitMessagesOverride) {
       const isReplies = String(input).includes(POST.id);
       return json({ items: [isReplies ? COMMENT : POST], nextCursor: null, hasMore: false });
     }
-    // The detail page refetches its post by slug
-    if (path === `/v1/posts/${POST.slug}`) return json({ post: POST });
+    // The detail page refetches its post by ID
+    if (path === `/v1/posts/${POST.id}`) return json({ post: POST });
     return json({ items: [], total: 0, collections: [], tags: [], pendingCount: 0 });
   });
   const client = new KnitClient({ bffBasePath: "/api/knit", fetchImpl });

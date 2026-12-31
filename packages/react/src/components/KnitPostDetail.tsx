@@ -2,6 +2,7 @@
 
 import type { KnitActivePost, KnitAttachment, KnitUserProfile } from "@webbel/knit-core";
 import type { KnitEditorVariant } from "@webbel/knit-editor";
+import { cn, getInitials, resolvePostHref } from "@webbel/knit-ui-shared";
 import { type ReactNode, Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   useKnitCustomization,
@@ -18,8 +19,6 @@ import { OwnerPanel } from "../primitives/OwnerPanel";
 import { PostDetail, usePostDetailContext } from "../primitives/PostDetail";
 import { SiteAdmin } from "../primitives/SiteAdmin";
 import { SubscriptionButton } from "../primitives/SubscriptionButton";
-import { cn } from "../utils/cn";
-import { getInitials, resolvePostHref } from "../utils/format";
 import { type KnitLabel, isHiddenLabel, resolveLabel } from "../utils/labels";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitGearIcon } from "./KnitGearIcon";
@@ -27,7 +26,11 @@ import { KnitImageLightbox } from "./KnitImageLightbox";
 import { KnitLazyBoundary } from "./KnitLazyBoundary";
 import { KnitPostCard } from "./KnitPostList";
 import { KnitThreadSection } from "./KnitThreadSection";
-import { type KnitUIComponents, useKnitUIComponents } from "./customization";
+import {
+  type KnitPostEditorFieldProps,
+  type KnitUIComponents,
+  useKnitUIComponents,
+} from "./customization";
 
 // The editor, the owner panel and the profile modal appear only after an action, so they are loaded
 // lazily and stay out of the first load of read-only pages.
@@ -55,12 +58,17 @@ export interface KnitPostDetailProps {
   onDeleted?: () => void;
   /** Show the thread section automatically (default: false. When true, it follows the post state) */
   showThread?: boolean;
-  /** Show the subscribe button for this post (default: true) */
+  /** Show the subscribe (update notifications) button for this post (default: false) */
   showSubscribe?: boolean;
   /** Text of the back link. Takes precedence over `messages.postDetail.backToList`. `null` hides the link */
   backToList?: KnitLabel;
   /** Overrides parts of this detail view (`PostCard`, `PostEditor`, `ThreadItem`). Takes precedence over `UIProvider`. */
   components?: Pick<KnitUIComponents, "PostCard" | "PostEditor" | "ThreadItem">;
+  /**
+   * Field visibility, preset values and the draft button for the editor this view opens.
+   * Forwarded to the default or custom `PostEditor`
+   */
+  postEditorProps?: KnitPostEditorFieldProps;
   /** Toolbar tools of the comment and reply editors in the thread (default: "compact"). See `resolveEditorTools` */
   commentEditorVariant?: KnitEditorVariant;
   className?: string;
@@ -78,6 +86,7 @@ function PostDetailInner({
   showSubscribe,
   backToList,
   components: componentsProp,
+  postEditorProps,
   commentEditorVariant,
   className,
   children,
@@ -91,6 +100,7 @@ function PostDetailInner({
   showSubscribe: boolean;
   backToList?: KnitLabel;
   components?: Pick<KnitUIComponents, "PostCard" | "PostEditor" | "ThreadItem">;
+  postEditorProps?: KnitPostEditorFieldProps;
   commentEditorVariant?: KnitEditorVariant;
   className?: string;
   children?: ReactNode;
@@ -233,6 +243,7 @@ function PostDetailInner({
           <KnitLazyBoundary onClose={() => setIsEditing(false)}>
             <Suspense fallback={null}>
               <PostEditorComponent
+                {...postEditorProps}
                 initialPost={post}
                 onSaved={(saved) => {
                   const { slugChanged } = applySavedPost(saved);
@@ -341,9 +352,10 @@ export function KnitPostDetail({
   onSlugChange,
   onDeleted,
   showThread = false,
-  showSubscribe = true,
+  showSubscribe = false,
   backToList,
   components,
+  postEditorProps,
   commentEditorVariant,
   className,
   children,
@@ -361,6 +373,7 @@ export function KnitPostDetail({
           showSubscribe={showSubscribe}
           backToList={backToList}
           components={components}
+          postEditorProps={postEditorProps}
           commentEditorVariant={commentEditorVariant}
           className={className}
         >

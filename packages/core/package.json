@@ -1,6 +1,6 @@
 {
   "name": "@webbel/knit-core",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Core TypeScript client, types, and state management for Knit.",
   "license": "MIT",
   "homepage": "https://knit.webbel.net/docs",
@@ -39,6 +39,10 @@
     "./taxonomy": {
       "types": "./dist/taxonomy.d.ts",
       "default": "./dist/taxonomy.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
     }
   },
   "scripts": {

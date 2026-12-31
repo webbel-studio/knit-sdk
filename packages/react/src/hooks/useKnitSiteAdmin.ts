@@ -9,6 +9,7 @@ import {
   type KnitUpdateSiteSettingsInput,
   type KnitUpdateSpaceSettingsInput,
 } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useKnitAuth,
@@ -18,7 +19,6 @@ import {
   useKnitSession,
   useKnitSpaces,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { useExclusiveRun } from "./useExclusiveRun";
 import { useOnSessionChange } from "./useOnSessionChange";
 

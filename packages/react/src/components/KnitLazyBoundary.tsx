@@ -1,7 +1,8 @@
 "use client";
 
-import { Component, type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useKnitMessages } from "../context/KnitProvider";
+import { LazyErrorBoundary } from "../utils/LazyErrorBoundary";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 
 export interface KnitLazyBoundaryProps {
@@ -12,23 +13,13 @@ export interface KnitLazyBoundaryProps {
   children: ReactNode;
 }
 
-/**
- * Keeps a failure of lazily loaded UI (a chunk that is gone after a deploy, a dropped connection)
- * from reaching the host app. It also catches render errors of that UI, so wrap only the lazy part.
- * There is no retry: `React.lazy` keeps a rejected import, so only reloading the page recovers.
- * Keep this statically imported (it has to be there when a chunk is not).
- */
-export class KnitLazyBoundary extends Component<KnitLazyBoundaryProps, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    if (!this.state.failed) return this.props.children;
-    return <LoadFailed variant={this.props.variant} onClose={this.props.onClose} />;
-  }
+/** `LazyErrorBoundary` with the default UI's "couldn't be loaded" message */
+export function KnitLazyBoundary({ variant, onClose, children }: KnitLazyBoundaryProps) {
+  return (
+    <LazyErrorBoundary fallback={<LoadFailed variant={variant} onClose={onClose} />}>
+      {children}
+    </LazyErrorBoundary>
+  );
 }
 
 function LoadFailed({ variant, onClose }: Pick<KnitLazyBoundaryProps, "variant" | "onClose">) {

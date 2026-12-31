@@ -1,8 +1,8 @@
 "use client";
 
+import { KNIT_DEFAULT_STYLES } from "@webbel/knit-ui-shared";
 import { useEffect } from "react";
 import { useOptionalKnitStyleConfig } from "../context/KnitProvider";
-import { KNIT_DEFAULT_STYLES } from "../styles/knitCssText";
 
 /**
  * Component that injects styles automatically for the tier-2 standard UI.
@@ -20,7 +20,8 @@ export function KnitDefaultStyles() {
     style.setAttribute("data-knit-styles", "");
     style.setAttribute("nonce", styleNonce);
     style.textContent = KNIT_DEFAULT_STYLES;
-    document.head.appendChild(style);
+    // First in <head>, so on equal specificity the site's own stylesheets win
+    document.head.prepend(style);
   }, [injectStyles, styleNonce]);
 
   if (!injectStyles) return null;

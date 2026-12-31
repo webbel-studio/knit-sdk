@@ -1,8 +1,8 @@
 "use client";
 
+import { sessionKeyOf } from "@webbel/knit-ui-shared/internal";
 import { useEffect, useRef } from "react";
 import { useKnitSession } from "../context/KnitProvider";
-import { sessionKeyOf } from "../context/sessionKey";
 
 /**
  * Key for "who is viewing and with what permissions". It changes when the user ID, block state or site admin permission (promotion, demotion, removal) changes.

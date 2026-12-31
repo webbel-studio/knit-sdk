@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
+import type { KnitMessagesOverride } from "@webbel/knit-ui-shared";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
-import type { KnitMessagesOverride } from "../messages";
-import { spaceTypes } from "../testing/postTypes";
 import { KnitPostDetail } from "./KnitPostDetail";
 import { KnitPostEditor } from "./KnitPostEditor";
 import { KnitPostList } from "./KnitPostList";

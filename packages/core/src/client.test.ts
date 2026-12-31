@@ -499,3 +499,28 @@ describe("read-consistency bookmark (X-Knit-Db-Bookmark)", () => {
     expect(new Headers(mockFetch.mock.calls[1]?.[1]?.headers).get("X-Knit-Db-Bookmark")).toBeNull();
   });
 });
+
+describe("KnitClient single post lookup", () => {
+  function setup() {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ post: { id: "pst_1" } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    return { fetchImpl, client: new KnitClient({ bffBasePath: "/api/knit", fetchImpl }) };
+  }
+
+  it("getPost looks the post up by ID, encoding it", async () => {
+    const { client, fetchImpl } = setup();
+    await client.getPost("pst 1/x", { space: "default" });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("/api/knit/v1/posts/pst%201%2Fx?space=default&by=id");
+  });
+
+  it("getPostBySlug does not send `by`", async () => {
+    const { client, fetchImpl } = setup();
+    await client.getPostBySlug("hello", { space: "default" });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("/api/knit/v1/posts/hello?space=default");
+  });
+});

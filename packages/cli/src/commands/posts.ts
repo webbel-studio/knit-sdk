@@ -157,6 +157,31 @@ async function readDraft(
 /** Options of `posts update`: the space and type of a post cannot change */
 const { space: _spaceOption, "type-key": _typeKeyOption, ...UPDATE_OPTIONS } = CONTENT_OPTIONS;
 
+/** How to bring posts left with an older type to the space's type */
+const ALIGN_HINT =
+  "If the space's post type was changed, `knit spaces update <space> --root-type <rootType>` (rootType from `knit spaces list`, even if unchanged) moves its existing root posts to that type; `mismatchedPostCount` there counts them.";
+
+/** A root post may still have the type its space had before: say how to move it */
+async function withAlignHint<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (
+      error instanceof CliError &&
+      error.code === "VALIDATION_ERROR" &&
+      error.message.includes("has no field")
+    ) {
+      throw new CliError(error.code, error.message, {
+        exitCode: error.exitCode,
+        details: error.details,
+        hint: ALIGN_HINT,
+        next: ["knit spaces list"],
+      });
+    }
+    throw error;
+  }
+}
+
 /** Rebuilds a flag for a `next` command, quoting values that need it */
 function flag(name: string, value: string | undefined): string[] {
   if (value === undefined) return [];
@@ -239,7 +264,9 @@ const postsGet: CommandSpec = {
     const api = await ctx.api();
     const byId = bool(args, "id");
     return {
-      data: await api.v1(() => client.getPostBySlug(slug, byId ? { space, by: "id" } : { space })),
+      data: await api.v1(() =>
+        byId ? client.getPost(slug, { space }) : client.getPostBySlug(slug, { space }),
+      ),
     };
   },
 };
@@ -325,6 +352,7 @@ const postsUpdate: CommandSpec = {
     if (!fromFile && (space !== undefined || typeKey !== undefined)) {
       throw new CliError("CLI_USAGE", "The space and type of a post cannot be changed.", {
         exitCode: EXIT.usage,
+        hint: `Leave out --space and --type-key. ${ALIGN_HINT}`,
         details: {
           keys: [
             space !== undefined ? "space" : null,
@@ -354,7 +382,11 @@ const postsUpdate: CommandSpec = {
         data: { dryRun: true, request: { method: "PATCH", path: `/v1/posts/${id}`, body: patch } },
       };
     const api = await ctx.api();
-    return { data: await api.v1(() => client.updatePost(id, patch as KnitUpdatePostInput)) };
+    return {
+      data: await withAlignHint(() =>
+        api.v1(() => client.updatePost(id, patch as KnitUpdatePostInput)),
+      ),
+    };
   },
 };
 

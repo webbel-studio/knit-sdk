@@ -7,8 +7,10 @@ import { describe, expect, it } from "vitest";
  * Because module augmentation applies to the entire program, this runs in a separate TypeScript program from the package's own typecheck.
  */
 const ROOT = path.resolve(__dirname, "..", "..");
-const ENTRY = path.join(ROOT, "src", "types-test", "__usage.tsx");
-const AUGMENT = path.join(ROOT, "src", "types-test", "__registry.d.ts");
+// TypeScript はファイル名を / 区切りで扱うので、Windows でも / にそろえる
+const toPosix = (p: string) => p.split(path.sep).join("/");
+const ENTRY = toPosix(path.join(ROOT, "src", "types-test", "__usage.tsx"));
+const AUGMENT = toPosix(path.join(ROOT, "src", "types-test", "__registry.d.ts"));
 
 const REGISTRY = `import "@webbel/knit-core";
 declare module "@webbel/knit-core" {
@@ -261,6 +263,18 @@ export async function inferRoot(client: KnitClient) {
     post.fields.version;
     void pinned;
   }
+  // Same for getPost(id, { space })
+  const { post: byId } = await client.getPost("pst_1", { space: "notes" });
+  if (!byId.locked) {
+    const pinned: boolean | undefined = byId.fields.pinned;
+    // @ts-expect-error field not on notes's root type (note)
+    byId.fields.version;
+    void pinned;
+  }
+  // @ts-expect-error space is required
+  await client.getPost("pst_1", {});
+  // @ts-expect-error by was removed: use getPost
+  await client.getPostBySlug("pst_1", { space: "notes", by: "id" });
   // Readable directly without isKnitPostOfType
   const [a] = (await client.listPosts({ space: "dev-log" })).items;
   const version = a && !a.locked ? a.fields.version : null;
@@ -277,6 +291,15 @@ export async function inferServer() {
     const v: string = p.fields.version;
     void v;
   }
+  const byId = await server.getPost("pst_1", { space: "notes" });
+  if (byId && !byId.locked) {
+    const pinned: boolean | undefined = byId.fields.pinned;
+    // @ts-expect-error field not on notes's root type (note)
+    byId.fields.version;
+    void pinned;
+  }
+  // @ts-expect-error space is required
+  await server.getPost("pst_1", {});
   const one = await server.getPostBySlug("s", { space: "notes" });
   if (one && !one.locked) {
     const pinned: boolean | undefined = one.fields.pinned;

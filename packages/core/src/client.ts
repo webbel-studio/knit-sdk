@@ -379,7 +379,10 @@ export class KnitClient {
     params: KnitListPostsParams & { rootId: string; typeKey: K },
   ): Promise<KnitListRepliesResponse<KnitPostOfTypeKey<K>>>;
   listPosts(params: KnitListPostsParams & { rootId: string }): Promise<KnitListRepliesResponse>;
-  /** Root posts of a space. The post type follows the space's root type in the `.d.ts` */
+  /**
+   * Root posts of a space. The post type follows the space's root type in the `.d.ts`.
+   * To get one post whose ID you hold, use `getPost`
+   */
   listPosts<S extends KnitSpaceKey>(
     params: Omit<KnitListPostsParams, "rootId" | "space"> & { space: S },
   ): Promise<KnitPaginatedResponse<KnitSpaceRootPost<S>>>;
@@ -471,13 +474,31 @@ export class KnitClient {
     });
   }
 
-  /** Get a root post by slug within a space (by post ID for spaces without slugs) */
+  /**
+   * Get a root post by its post ID within a space, whether or not its type uses slugs.
+   * Replies are not returned. Drafts are returned only to their author, and a reader who cannot
+   * read the body may get the headline only (`locked`)
+   */
+  getPost<S extends KnitSpaceKey>(
+    postId: string,
+    params: KnitGetPostParams<S>,
+  ): Promise<{ post: KnitSpaceRootPost<S> }> {
+    const search = new URLSearchParams({ space: params.space, by: "id" });
+    return this.request<{ post: KnitSpaceRootPost<S> }>(
+      `/v1/posts/${encodeURIComponent(postId)}?${search.toString()}`,
+      { method: "GET" },
+    );
+  }
+
+  /**
+   * Get a root post by slug within a space (by post ID for spaces without slugs), for looking it up from a URL.
+   * If you hold the post ID, use `getPost`
+   */
   getPostBySlug<S extends KnitSpaceKey>(
     slug: string,
     params: KnitGetPostParams<S>,
   ): Promise<{ post: KnitSpaceRootPost<S> }> {
     const search = new URLSearchParams({ space: params.space });
-    if (params.by === "id") search.set("by", "id");
     return this.request<{ post: KnitSpaceRootPost<S> }>(
       `/v1/posts/${encodeURIComponent(slug)}?${search.toString()}`,
       { method: "GET" },
