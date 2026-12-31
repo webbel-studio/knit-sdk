@@ -34,7 +34,6 @@ describe("OSS & @webbel/knit-react bundle boundaries", () => {
   it("never imports (runtime or type-only) @webbel/knit-react/ui components, customization slots, KnitDefaultStyles, or knitCssText from Layer 1 (@webbel/knit-react core, @webbel/knit-react/next, or @webbel/knit-react/primitives)", () => {
     const layer1Files = [
       join(srcRoot, "index.ts"),
-      join(srcRoot, "messages.ts"),
       ...collectTsFiles(join(srcRoot, "hooks")),
       ...collectTsFiles(join(srcRoot, "context")),
       ...collectTsFiles(join(srcRoot, "utils")),
@@ -49,6 +48,7 @@ describe("OSS & @webbel/knit-react bundle boundaries", () => {
 
     const forbiddenLayer2Imports = [
       /from\s+["'][^"']*\/knitCssText["']/,
+      /KNIT_DEFAULT_STYLES/,
       /(?:from|import)\s+["'][^"']*\/knit\.css["']/,
       /from\s+["'][^"']*\/ui(?:\/index)?["']/,
       /from\s+["'][^"']*\/components\/(?!KnitMarkdown["'])/,
@@ -79,7 +79,7 @@ describe("OSS & @webbel/knit-react bundle boundaries", () => {
     for (const file of coreFiles) {
       const runtimeSource = stripTypeOnlyImports(readFileSync(file, "utf8"));
       expect(runtimeSource, `${file} must not runtime-import @webbel/knit-editor`).not.toMatch(
-        /from\s+["']@knit\/editor["']/,
+        /from\s+["']@webbel\/knit-editor["']/,
       );
     }
   });
@@ -91,7 +91,9 @@ describe("OSS & @webbel/knit-react bundle boundaries", () => {
       expect(
         content,
         `${file} must not depend on @webbel/knit-core, @webbel/knit-react, or apps/*`,
-      ).not.toMatch(/from\s+["'](?:@knit\/core|@knit\/react|[^"']*apps\/)/);
+      ).not.toMatch(
+        /from\s+["'](?:@webbel\/knit-core|@webbel\/knit-react|@webbel\/knit-ui-shared|@webbel\/knit-solid|[^"']*apps\/)/,
+      );
     }
   });
 

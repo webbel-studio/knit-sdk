@@ -5,11 +5,25 @@ export {
   type UseKnitCollectionPickerResult,
 } from "./useKnitCollectionPicker";
 export {
+  type KnitComposerDefaultValues,
+  type KnitComposerFieldKey,
+  type KnitComposerFieldVisibility,
+  type KnitComposerFieldVisibilityOptions,
   type KnitComposerSubmitPayload,
   useKnitComposer,
   type UseKnitComposerOptions,
   type UseKnitComposerResult,
 } from "./useKnitComposer";
+export {
+  formatInquiryReceipt,
+  type KnitInquiryDraft,
+  type KnitInquiryError,
+  type KnitInquiryResult,
+  type KnitInquiryStep,
+  useKnitInquiry,
+  type UseKnitInquiryOptions,
+  type UseKnitInquiryResult,
+} from "./useKnitInquiry";
 export {
   useKnitMediaUpload,
   type UseKnitMediaUploadOptions,

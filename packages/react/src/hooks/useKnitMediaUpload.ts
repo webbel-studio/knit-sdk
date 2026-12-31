@@ -6,9 +6,9 @@ import {
   type KnitPostImageTarget,
   KnitRequestError,
 } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useRef, useState } from "react";
 import { useKnitClient, useKnitMessages } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { validateMediaFile } from "./media";
 
 export interface UseKnitMediaUploadOptions {

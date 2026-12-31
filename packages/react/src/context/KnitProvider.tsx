@@ -15,6 +15,20 @@ import {
 } from "@webbel/knit-core";
 import type { KnitMarkdownEditorProps } from "@webbel/knit-editor";
 import {
+  DEFAULT_KNIT_LOCALE,
+  DEFAULT_KNIT_MESSAGES,
+  type KnitMessages,
+  type KnitMessagesInput,
+  resolveKnitMessages,
+} from "@webbel/knit-ui-shared";
+import {
+  ModerationSignal,
+  OwnerPanelHosts,
+  SpacesCache,
+  SubscriptionsCache,
+  sessionKeyOf,
+} from "@webbel/knit-ui-shared/internal";
+import {
   type ComponentType,
   type ReactNode,
   createContext,
@@ -28,18 +42,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { KnitMarkdownComponents } from "../components/KnitMarkdown";
-import {
-  DEFAULT_KNIT_LOCALE,
-  DEFAULT_KNIT_MESSAGES,
-  type KnitMessages,
-  type KnitMessagesInput,
-  resolveKnitMessages,
-} from "../messages";
-import { ModerationSignal } from "./moderationSignal";
-import { OwnerPanelHosts } from "./ownerPanelHosts";
-import { sessionKeyOf } from "./sessionKey";
-import { SpacesCache } from "./spacesCache";
-import { SubscriptionsCache } from "./subscriptionsCache";
 
 const OWNER_PANEL_TABS = ["settings", "moderation", "notifications", "members", "export"] as const;
 

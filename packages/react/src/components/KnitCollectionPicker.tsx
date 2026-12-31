@@ -8,10 +8,10 @@ import {
   normalizeCollection,
   normalizeCollectionPrefix,
 } from "@webbel/knit-core";
+import { cn } from "@webbel/knit-ui-shared";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useKnitMessages } from "../context/KnitProvider";
 import { useKnitCollectionPicker } from "../hooks/useKnitCollectionPicker";
-import { cn } from "../utils/cn";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 
 export interface KnitCollectionPickerProps {

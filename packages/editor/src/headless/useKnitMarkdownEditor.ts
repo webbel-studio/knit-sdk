@@ -47,12 +47,12 @@ import {
   undoHistory,
   updateBlockRaw,
 } from "../core";
-import { type KnitEditorMessagesInput, resolveEditorMessages } from "../messages";
 import {
   findOffsetForTargetX,
   getLineColumnAtOffset,
   measureTextareaCaret,
-} from "./caretNavigation";
+} from "../core/caretNavigation";
+import { type KnitEditorMessagesInput, resolveEditorMessages } from "../messages";
 import { useStableLayers } from "./useStableLayers";
 
 export interface UploadedImageInfo {

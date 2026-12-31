@@ -1,6 +1,7 @@
 "use client";
 
 import type { KnitNotification } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useKnitClient,
@@ -8,7 +9,6 @@ import {
   useKnitSession,
   useKnitSite,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { useSessionKey } from "./useOnSessionChange";
 
 export interface UseKnitNotificationsOptions {

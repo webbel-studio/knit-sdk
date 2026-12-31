@@ -1,9 +1,9 @@
 "use client";
 
 import type { KnitAudienceCandidate, KnitAudienceMember } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useKnitClient, useKnitMessages, useKnitSession } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { useExclusiveRun } from "./useExclusiveRun";
 
 export interface UseKnitAudienceOptions {

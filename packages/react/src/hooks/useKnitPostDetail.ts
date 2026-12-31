@@ -1,6 +1,7 @@
 "use client";
 
 import type { KnitActivePost, KnitSessionUser, KnitSpaceKey } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useKnitClient,
@@ -8,13 +9,12 @@ import {
   useKnitSession,
   useKnitSpaces,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { useExclusiveRun } from "./useExclusiveRun";
 import { useOnSessionChange } from "./useOnSessionChange";
 
 export interface UseKnitPostDetailOptions<P extends KnitActivePost = KnitActivePost> {
   /**
-   * Post to show. Pass what `getPostBySlug` returned: the result's `post` is typed as the same type.
+   * Post to show. Pass what `getPost` or `getPostBySlug` returned: the result's `post` is typed as the same type.
    * The post can become headline-only (`locked`) when the session changes, so keep `locked` in the type you pass
    */
   initialPost: P;
@@ -88,10 +88,10 @@ export function useKnitPostDetail<P extends KnitActivePost = KnitActivePost>({
   const sessionGenRef = useRef(0);
   const refetch = useCallback(
     (gen: number) => {
-      const { slug, id, space } = postRef.current;
+      const { id, space } = postRef.current;
       client
         // Re-read with the post's space as returned by the server (may be a key not in the `.d.ts`)
-        .getPostBySlug(slug ?? id, { space: space as KnitSpaceKey })
+        .getPost(id, { space: space as KnitSpaceKey })
         .then((res) => {
           if (gen === sessionGenRef.current) setPost(res.post);
         })

@@ -13,6 +13,7 @@ import {
   normalizeCollectionPrefix,
   normalizeTag,
 } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useKnitClient,
@@ -20,7 +21,6 @@ import {
   useKnitModerationSignal,
   useKnitSession,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { useSessionKey } from "./useOnSessionChange";
 
 function matchesCollectionPrefix(collection: string, prefix: string): boolean {

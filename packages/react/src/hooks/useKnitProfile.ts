@@ -1,6 +1,7 @@
 "use client";
 
 import type { KnitSessionUser, KnitUserProfile } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useKnitAuth,
@@ -9,7 +10,6 @@ import {
   useKnitModerationSignal,
   useKnitSession,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 import { uploadMediaFile } from "./media";
 import { useExclusiveRun } from "./useExclusiveRun";
 import { useSessionKey } from "./useOnSessionChange";

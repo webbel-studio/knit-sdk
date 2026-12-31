@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@webbel/knit-ui-shared";
 import {
   SubscriptionButton as BaseSubscriptionButton,
   type SubscriptionButtonProps,
@@ -8,7 +9,6 @@ import {
   SubscriptionList as BaseSubscriptionList,
   type SubscriptionListProps,
 } from "../primitives/SubscriptionList";
-import { cn } from "../utils/cn";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 
 /**
@@ -16,10 +16,11 @@ import { KnitDefaultStyles } from "./KnitDefaultStyles";
  */
 export function KnitSubscriptionButton({ className, ...props }: SubscriptionButtonProps) {
   return (
-    <span className={cn("knit-root", className)}>
+    // A block element (styled inline): the button renders a <div> and a <dialog>
+    <div className={cn("knit-root knit-sub-root", className)}>
       <KnitDefaultStyles />
       <BaseSubscriptionButton {...props} />
-    </span>
+    </div>
   );
 }
 

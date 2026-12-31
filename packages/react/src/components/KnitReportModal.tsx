@@ -1,10 +1,10 @@
 "use client";
 
 import type { KnitPost, ReportReason } from "@webbel/knit-core";
+import { cn } from "@webbel/knit-ui-shared";
 import { useEffect, useId } from "react";
 import { useKnitMessages } from "../context/KnitProvider";
 import { Report, useReportContext } from "../primitives/Report";
-import { cn } from "../utils/cn";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 
 export interface KnitReportModalProps {

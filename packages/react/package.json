@@ -1,6 +1,6 @@
 {
   "name": "@webbel/knit-react",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "React and Next.js SDK, headless primitives, and default UI for Knit.",
   "license": "MIT",
   "homepage": "https://knit.webbel.net/docs",
@@ -41,6 +41,10 @@
       "types": "./dist/next/index.d.ts",
       "default": "./dist/next/index.js"
     },
+    "./locales/hu": {
+      "types": "./dist/locales/hu.d.ts",
+      "default": "./dist/locales/hu.js"
+    },
     "./locales/ja": {
       "types": "./dist/locales/ja.d.ts",
       "default": "./dist/locales/ja.js"
@@ -51,22 +55,17 @@
   "scripts": {
     "build": "node ./scripts/build.mjs",
     "prepack": "npm run build",
-    "sync:styles": "node ./scripts/sync-styles.mjs",
     "typecheck": "tsc --noEmit",
     "sb": "storybook dev -p 6006",
     "build:sb": "storybook build",
-    "test:sb": "vitest run --config vitest.storybook.config.ts"
+    "test:sb": "vitest run --config vitest.storybook.config.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
-    "@webbel/knit-core": "^0.1.5",
-    "@webbel/knit-editor": "^0.1.5",
-    "clsx": "^2.1.1",
-    "hast-util-to-jsx-runtime": "^2.3.5",
-    "rehype-sanitize": "^6.0.0",
-    "remark-gfm": "^4.0.1",
-    "remark-parse": "^11.0.0",
-    "remark-rehype": "^11.1.2",
-    "unified": "^11.0.5"
+    "@webbel/knit-core": "^0.2.0",
+    "@webbel/knit-editor": "^0.2.0",
+    "@webbel/knit-ui-shared": "^0.2.0",
+    "hast-util-to-jsx-runtime": "^2.3.5"
   },
   "peerDependencies": {
     "next": ">=15.0.0",

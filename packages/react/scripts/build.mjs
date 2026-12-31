@@ -73,8 +73,12 @@ await build({
 });
 
 addJsExtensions(distDir);
-copyFileSync(path.join(pkgDir, "src/styles/knit.css"), path.join(distDir, "styles.css"));
-copyFileSync(path.join(pkgDir, "src/sw/knit-sw.js"), path.join(distDir, "knit-sw.js"));
+// The stylesheet and the Service Worker live in @webbel/knit-ui-shared (built before this package).
+copyFileSync(
+  path.join(pkgDir, "../ui-shared/src/styles/knit.css"),
+  path.join(distDir, "styles.css"),
+);
+copyFileSync(path.join(pkgDir, "../ui-shared/src/sw/knit-sw.js"), path.join(distDir, "knit-sw.js"));
 
 execFileSync("npx", ["tsc", "-p", "tsconfig.build.json"], {
   cwd: pkgDir,

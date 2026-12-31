@@ -166,3 +166,26 @@ export const ExtraFieldOnEdit: Story = {
     );
   },
 };
+
+/** Only the title and body show; the rest keep their presets or natural defaults */
+export const TitleAndBodyOnly: Story = {
+  args: {
+    space: "default",
+    visibleFields: ["title"],
+    defaultValues: { replyPolicy: "closed" },
+    showDraftButton: false,
+    onSaved: fn(),
+    onCancel: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByPlaceholderText("Title (optional)")).toBeVisible();
+    await expect(
+      canvas.queryByPlaceholderText("Slug (optional, auto-generated if empty, e.g. my-first-post)"),
+    ).toBeNull();
+    await expect(canvas.queryByText("Tags")).toBeNull();
+    await expect(canvas.queryByText("Comments")).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Save draft" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "Publish" })).toBeVisible();
+  },
+};

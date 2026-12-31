@@ -12,13 +12,13 @@ import {
   useState,
 } from "react";
 import { type TextSelection, getBlockStyleInfo, mapRenderedOffsetToRawOffset } from "../core";
+import { getTextOffsetFromPoint } from "../core/caret";
 import { type UploadedImageInfo, useKnitMarkdownEditor } from "../headless/useKnitMarkdownEditor";
 import { useStableLayers } from "../headless/useStableLayers";
 import { type KnitEditorMessagesInput, resolveEditorMessages } from "../messages";
 import { cn } from "../utils/cn";
 import { EditingPreviewBlock, InlineImagePreview } from "./EditingPreviewBlock";
 import { KnitEditorDefaultStyles } from "./KnitEditorDefaultStyles";
-import { getTextOffsetFromPoint } from "./caret";
 import {
   type KnitEditorToolName,
   type KnitEditorVariant,

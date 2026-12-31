@@ -93,6 +93,20 @@ export const GuestView: Story = {
   },
 };
 
+/** Cards show excerpts and link to the post page */
+export const ExcerptList: Story = {
+  decorators: GuestView.decorators,
+  args: { ...GuestView.args, bodyDisplay: "excerpt", postBasePath: "/posts" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: "Released Knit v0.1" })).toHaveAttribute(
+      "href",
+      "/posts/knit-v0-1-release",
+    );
+    await expect(canvas.queryByRole("link", { name: "official site" })).toBeNull();
+  },
+};
+
 /** Paid-plan site: the credit is hidden when the server returns branding.required = false */
 export const BrandingNotRequired: Story = {
   decorators: [

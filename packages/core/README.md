@@ -14,4 +14,5 @@ For React and Next.js applications, install [`@webbel/knit-react`](https://www.n
 
 - Docs: https://knit.webbel.net/docs
 - Client API: https://knit.webbel.net/docs/client
+- Upgrading to 0.2.0: `getPostBySlug(id, { by: "id" })` is now `getPost(id, { space })`
 - LLMs index: https://knit.webbel.net/llms.txt

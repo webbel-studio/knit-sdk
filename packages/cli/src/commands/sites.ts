@@ -1,4 +1,4 @@
-import { type CommandSpec, list, requireStr, str } from "../command";
+import { type CommandSpec, bool, list, requireStr, str } from "../command";
 import { CliError, EXIT } from "../errors";
 
 const sitesList: CommandSpec = {
@@ -101,10 +101,35 @@ function originsCommand(action: "add" | "remove"): CommandSpec {
   };
 }
 
+const sitesRevalidate: CommandSpec = {
+  path: ["sites", "revalidate"],
+  summary: "Purge the site's cache, or send a test notification with --test (site:config, owner)",
+  usage: "knit sites revalidate [siteId] [--test]",
+  positionals: 1,
+  writes: true,
+  options: {
+    test: { type: "boolean", description: "Send a test notification only (purges nothing)" },
+  },
+  examples: ["knit sites revalidate site_123", "knit sites revalidate site_123 --test"],
+  output: '{ "ok": true } (without --test, the purge is queued and sent in about a minute)',
+  async run(ctx, args) {
+    const api = await ctx.api();
+    const id = args.positionals[0] ?? (await ctx.siteId());
+    const site = `/sites/${encodeURIComponent(id)}`;
+    const path = `${site}/revalidation/${bool(args, "test") ? "test" : "purge-all"}`;
+    if (ctx.dryRun) {
+      await api.manage("GET", site);
+      return { data: { dryRun: true, request: { method: "POST", path: `/manage${path}` } } };
+    }
+    return { data: await api.manage("POST", path) };
+  },
+};
+
 export const siteCommands = [
   sitesList,
   sitesGet,
   sitesCreate,
   originsCommand("add"),
   originsCommand("remove"),
+  sitesRevalidate,
 ];

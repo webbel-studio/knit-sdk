@@ -53,3 +53,32 @@ export {
   detectSlashQuery,
   filterSlashCommands,
 } from "./slash";
+export {
+  DEFAULT_KNIT_EDITOR_MESSAGES,
+  mergeEditorMessages,
+  resolveEditorMessages,
+  type KnitEditorMessages,
+  type KnitEditorMessagesInput,
+  type KnitEditorMessagesLayer,
+  type KnitEditorMessagesOverride,
+  type KnitEditorSlashCommandMessage,
+} from "../messages";
+export {
+  KNIT_EDITOR_TOOLS,
+  isFullEditorVariant,
+  resolveEditorTools,
+  type KnitEditorPreset,
+  type KnitEditorTool,
+  type KnitEditorToolName,
+  type KnitEditorVariant,
+} from "./editorTools";
+export { getTextOffsetFromPoint } from "./caret";
+export {
+  type MeasuredCaret,
+  findOffsetForTargetX,
+  getLineColumnAtOffset,
+  getOffsetForLogicalLineColumn,
+  isInsideSurrogatePair,
+  measureTextareaCaret,
+} from "./caretNavigation";
+export { KNIT_EDITOR_DEFAULT_STYLES } from "../styles/editorCssText";

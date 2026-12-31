@@ -2,8 +2,15 @@
 
 import type { KnitActivePost, KnitAttachment, KnitPost, KnitUserProfile } from "@webbel/knit-core";
 import { type ComponentType, type ReactNode, createContext, useContext, useMemo } from "react";
+import type {
+  KnitComposerDefaultValues,
+  KnitComposerFieldVisibilityOptions,
+} from "../hooks/useKnitComposer";
 import type { KnitMarkdownComponents } from "./KnitMarkdown";
 import type { KnitPostEditorProps } from "./KnitPostEditor";
+
+/** How a post card shows the body: the whole body, or a short excerpt */
+export type KnitPostBodyDisplay = "full" | "excerpt";
 
 export interface KnitPostCardProps {
   post: KnitActivePost;
@@ -23,8 +30,24 @@ export interface KnitPostCardProps {
    * collection is fixed (every post shares it), and `KnitPostDetail` always passes `false`.
    */
   showCollection?: boolean;
-  /** Whether to show the "Read more" link to the post page. Defaults to `true`. The post still opens from its title link. */
+  /**
+   * Whether to show the "Read more" link to the post page. Defaults to `true`. The post still opens from its title link.
+   * Exception: with `bodyDisplay="excerpt"`, a post without a title shows the link even when this is `false`,
+   * since there is no other way to the full text.
+   */
   showReadMore?: boolean;
+  /**
+   * `"full"` (default) renders the whole body. `"excerpt"` renders a short plain-text excerpt:
+   * the one an admin wrote, or one built from the body. A custom card should treat `undefined` as `"full"`.
+   */
+  bodyDisplay?: KnitPostBodyDisplay;
+  /**
+   * Longest excerpt shown with `bodyDisplay="excerpt"`, in code points, ellipsis included. Defaults to `160`.
+   * Applies to admin-written and body-built excerpts. Ignored in `"full"` mode. A value that is not a finite
+   * number of 1 or more falls back to 160; fractions are floored. Locked posts are unaffected: they show the
+   * admin excerpt as written. `KnitPostList` passes a custom card the value after this fallback and flooring.
+   */
+  excerptLength?: number;
   /** Whether to show the comment count. Defaults to `false`. */
   showCommentCount?: boolean;
   /** Makes the comment count a link to the comments on the post page (`postHref#comments`). Defaults to `false`. Needs `showCommentCount` and `postHref`. */
@@ -54,6 +77,19 @@ export interface KnitThreadItemProps {
   onImageClick?: (attachment: KnitAttachment) => void;
   markdownComponents?: KnitMarkdownComponents;
 }
+
+/**
+ * Field-visibility props a list/detail view forwards to the editor it opens
+ * (`PostList` / `PostDetail` `postEditorProps`). A custom `PostEditor` receives them too.
+ * `visibleFields` and `hiddenFields` are exclusive here as well (not a `Pick` of
+ * `KnitPostEditorProps`, which would drop the exclusivity)
+ */
+export type KnitPostEditorFieldProps = KnitComposerFieldVisibilityOptions & {
+  /** Preset values for a new post (ignored when editing). See `KnitComposerDefaultValues` */
+  defaultValues?: KnitComposerDefaultValues;
+  /** Whether to show the save-as-draft button (default: true). Site admins only, as before */
+  showDraftButton?: boolean;
+};
 
 export interface KnitUIComponents {
   PostCard?: ComponentType<KnitPostCardProps>;

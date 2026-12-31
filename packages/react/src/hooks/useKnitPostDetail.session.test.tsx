@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { KnitProvider, useKnitAuth } from "../context/KnitProvider";
-import { spaceTypes } from "../testing/postTypes";
+import { KnitProvider, useKnitAuth, useKnitSpaces } from "../context/KnitProvider";
 import { useKnitPostDetail } from "./useKnitPostDetail";
 
 afterEach(cleanup);
@@ -85,7 +85,7 @@ function setup(readableBy: "members" | "public", options: { spacesFail?: boolean
       signedIn = false;
       return json({ ok: true });
     }
-    if (path === "/v1/posts/news") {
+    if (path === "/v1/posts/pst_1") {
       // Just like real network traffic, the response arrives after re-render
       await new Promise((r) => setTimeout(r, 20));
       return signedIn || readableBy === "public"
@@ -100,6 +100,7 @@ function setup(readableBy: "members" | "public", options: { spacesFail?: boolean
   function Detail() {
     const { post } = useKnitPostDetail({ initialPost: POST });
     const { logout } = useKnitAuth();
+    const spaceReadableBy = useKnitSpaces().getSpace("club")?.readableBy;
     const shown = post.body || "empty";
     useEffect(() => {
       bodyHistory.push(shown);
@@ -107,6 +108,7 @@ function setup(readableBy: "members" | "public", options: { spacesFail?: boolean
     return (
       <div>
         <p data-testid="body">{post.body || "empty"}</p>
+        <p data-testid="space">{spaceReadableBy ?? "unknown"}</p>
         <p data-testid="title">{post.title ?? "no-title"}</p>
         <p data-testid="author">{post.author.name || "no-name"}</p>
         <button type="button" onClick={() => void logout()}>
@@ -126,7 +128,7 @@ describe("useKnitPostDetail when the session changes", () => {
   it("does not leave a members-only post on screen after logout (the API answers 404)", async () => {
     setup("members");
     // Wait until space settings (readableBy) are loaded before logging out
-    await new Promise((r) => setTimeout(r, 100));
+    await waitFor(() => expect(screen.getByTestId("space").textContent).toBe("members"));
     expect(screen.getByTestId("body").textContent).toBe("SECRET BODY");
     fireEvent.click(screen.getByRole("button", { name: "logout" }));
     await waitFor(() => expect(screen.getByTestId("body").textContent).toBe("empty"));
@@ -138,7 +140,8 @@ describe("useKnitPostDetail when the session changes", () => {
 
   it("keeps a public post on screen after logout", async () => {
     setup("public");
-    await new Promise((r) => setTimeout(r, 100));
+    // Wait until space settings (readableBy) are loaded before logging out
+    await waitFor(() => expect(screen.getByTestId("space").textContent).toBe("public"));
     fireEvent.click(screen.getByRole("button", { name: "logout" }));
     await new Promise((r) => setTimeout(r, 80));
     expect(screen.getByTestId("body").textContent).toBe("SECRET BODY");
@@ -157,11 +160,18 @@ describe("useKnitPostDetail when the session changes", () => {
   it("with unknown settings, a public post is hidden briefly and comes back after the refetch", async () => {
     setup("public", { spacesFail: true });
     await new Promise((r) => setTimeout(r, 100));
-    const callsBefore = fetchCalls("/v1/posts/news");
+    const callsBefore = fetchCalls("/v1/posts/pst_1");
     fireEvent.click(screen.getByRole("button", { name: "logout" }));
     // Verify via history that the body was briefly hidden and then restored by the refetch (checking only the current display would not prove it since the body is visible initially)
     await waitFor(() => expect(bodyHistory).toContain("empty"));
     await waitFor(() => expect(bodyHistory.at(-1)).toBe("SECRET BODY"));
-    expect(fetchCalls("/v1/posts/news")).toBeGreaterThan(callsBefore);
+    expect(fetchCalls("/v1/posts/pst_1")).toBeGreaterThan(callsBefore);
+    // The refetch must look the post up by ID, not as a slug
+    const refetchUrl = String(
+      fetchSpy.mock.calls
+        .filter(([input]) => String(input).includes("/v1/posts/pst_1"))
+        .at(-1)?.[0],
+    );
+    expect(new URL(refetchUrl, "http://x").searchParams.get("by")).toBe("id");
   });
 });

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 // @vitest-environment happy-dom
 import type { KnitSiteBootstrapResponse } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import { type ReactNode, StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitOwnerPanel } from "../components/KnitOwnerPanel";
@@ -18,7 +19,6 @@ import { useKnitModeration } from "../hooks/useKnitModeration";
 import { useKnitPosts } from "../hooks/useKnitPosts";
 import { OwnerPanel } from "../primitives/OwnerPanel";
 import { SiteAdmin } from "../primitives/SiteAdmin";
-import { spaceTypes } from "../testing/postTypes";
 import {
   KnitProvider,
   useKnitModerationSignal,

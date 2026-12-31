@@ -1,11 +1,10 @@
 "use client";
 
 import type { KnitSessionUser, KnitUserProfile } from "@webbel/knit-core";
+import { cn, getInitials } from "@webbel/knit-ui-shared";
 import { useEffect, useId, useState } from "react";
 import { useKnitMessages } from "../context/KnitProvider";
 import { Profile, useProfileContext } from "../primitives/Profile";
-import { cn } from "../utils/cn";
-import { getInitials } from "../utils/format";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 
 export interface KnitProfileModalProps {

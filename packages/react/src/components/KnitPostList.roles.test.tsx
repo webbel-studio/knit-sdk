@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
 import { openPostMenu } from "../testing/openPostMenu";
-import { spaceTypes } from "../testing/postTypes";
 import { KnitPostList } from "./KnitPostList";
 
 afterEach(cleanup);
@@ -92,6 +92,12 @@ function renderList(
     </KnitProvider>,
   );
 }
+
+// The first on-demand transform of a lazy chunk can take longer than findBy's 1s on a loaded
+// machine, so transform it before the test that waits for it.
+beforeAll(async () => {
+  await import("./KnitOwnerPanel");
+});
 
 describe("KnitPostList by what the signed-in person can do", () => {
   it("shows New post to a writer (not only the owner)", async () => {

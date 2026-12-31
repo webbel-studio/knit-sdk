@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@webbel/knit-ui-shared";
 import { useId } from "react";
 import { useKnitMessages, useKnitSession } from "../context/KnitProvider";
 import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
@@ -9,7 +10,6 @@ import {
   useNotificationSettingsContext,
 } from "../primitives/NotificationSettings";
 import { SubscriptionList } from "../primitives/SubscriptionList";
-import { cn } from "../utils/cn";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 
 export interface KnitNotificationSettingsProps {

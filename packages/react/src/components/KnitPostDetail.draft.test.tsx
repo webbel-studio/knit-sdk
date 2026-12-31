@@ -1,10 +1,10 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
 import { openPostMenu } from "../testing/openPostMenu";
-import { spaceTypes } from "../testing/postTypes";
 import { KnitPostDetail } from "./KnitPostDetail";
 
 afterEach(cleanup);
@@ -75,7 +75,7 @@ function renderDetail(post: KnitActivePost, canManageSite: boolean) {
       });
     }
     // Refetch after login (drafts are treated as non-public, so they are refetched)
-    if (path === "/v1/posts/p") return json({ post });
+    if (path === "/v1/posts/pst_1") return json({ post });
     return json({ ok: true, items: [], collections: [], tags: [], pendingCount: 0 });
   });
   const client = new KnitClient({ bffBasePath: "/api/knit", fetchImpl });

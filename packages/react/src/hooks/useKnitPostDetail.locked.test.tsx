@@ -65,7 +65,7 @@ function render_(signedIn: boolean) {
           : { user: null, role: "guest" },
       });
     }
-    if (path === "/v1/posts/news")
+    if (path === "/v1/posts/pst_1")
       return json({ post: { ...LOCKED, locked: false, body: "FULL BODY" } });
     return json({ ok: true });
   });
@@ -82,14 +82,14 @@ describe("useKnitPostDetail for a locked post", () => {
   it("refetches the post once the reader is signed in, so the body appears without a reload", async () => {
     const calls = render_(true);
     await waitFor(() => expect(screen.getByTestId("body").textContent).toBe("FULL BODY"));
-    expect(calls).toContain("/v1/posts/news");
+    expect(calls).toContain("/v1/posts/pst_1");
   });
 
   it("stays locked and does not refetch for a signed-out reader", async () => {
     const calls = render_(false);
     await waitFor(() => expect(calls).toContain("/v1/site"));
     expect(screen.getByTestId("body").textContent).toBe("locked");
-    expect(calls).not.toContain("/v1/posts/news");
+    expect(calls).not.toContain("/v1/posts/pst_1");
   });
 });
 
@@ -116,7 +116,7 @@ describe("useKnitPostDetail after logout", () => {
         signedIn = false;
         return json({ ok: true });
       }
-      if (path === "/v1/posts/news") {
+      if (path === "/v1/posts/pst_1") {
         return signedIn
           ? json({ post: { ...LOCKED, locked: false, readableBy: "members", body: "SECRET BODY" } })
           : json({ code: "SPACE_NOT_FOUND", message: "Space not found." }, 404);
@@ -178,7 +178,7 @@ describe("useKnitPostDetail after logout, when the signed-out reader still gets 
         signedIn = false;
         return json({ ok: true });
       }
-      if (path === "/v1/posts/news") {
+      if (path === "/v1/posts/pst_1") {
         // Just like real network traffic, the response arrives after re-render
         await new Promise((r) => setTimeout(r, 20));
         return signedIn
@@ -253,7 +253,7 @@ describe("useKnitPostDetail across login and user switches", () => {
               : { user: { id: who, name: who, role: "member" }, role: "member" },
         });
       }
-      if (path === "/v1/posts/news") {
+      if (path === "/v1/posts/pst_1") {
         // Just like real network traffic, the response arrives after re-render
         await new Promise((r) => setTimeout(r, 20));
         return who === "member"

@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReportReason } from "@webbel/knit-core";
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useState } from "react";
 import { useKnitClient, useKnitMessages } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 
 export interface UseKnitReportOptions {
   commentId: string;

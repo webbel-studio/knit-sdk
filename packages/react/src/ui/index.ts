@@ -1,7 +1,9 @@
 export {
   KnitUIProvider as UIProvider,
   type KnitEmptyStateProps as EmptyStateProps,
+  type KnitPostBodyDisplay as PostBodyDisplay,
   type KnitPostCardProps as PostCardProps,
+  type KnitPostEditorFieldProps as PostEditorFieldProps,
   type KnitThreadItemProps as ThreadItemProps,
   type KnitUIComponents as UIComponents,
   type KnitUIProviderProps as UIProviderProps,
@@ -19,6 +21,10 @@ export {
   KnitThreadSection as ThreadSection,
   type KnitThreadSectionProps as ThreadSectionProps,
 } from "../components/KnitThreadSection";
+export {
+  KnitInquiryForm as InquiryForm,
+  type KnitInquiryFormProps as InquiryFormProps,
+} from "../components/KnitInquiryForm";
 export {
   KnitImageLightbox as ImageLightbox,
   type KnitImageLightboxProps as ImageLightboxProps,

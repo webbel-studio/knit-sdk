@@ -1,6 +1,7 @@
 "use client";
 
 import type { KnitSpaceKey, KnitSubscriber } from "@webbel/knit-core";
+import { cn } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type KnitOwnerPanelTab,
@@ -14,7 +15,6 @@ import {
 } from "../context/KnitProvider";
 import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
 import { SiteAdmin, useSiteAdminContext } from "../primitives/SiteAdmin";
-import { cn } from "../utils/cn";
 import { KnitDefaultStyles } from "./KnitDefaultStyles";
 import { KnitNotificationSettings } from "./KnitNotificationSettings";
 import { KnitOwnerAudience } from "./KnitOwnerAudience";

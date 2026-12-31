@@ -2,9 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 // @vitest-environment happy-dom
 import type { KnitPost } from "@webbel/knit-core";
 import { KnitClient } from "@webbel/knit-core";
+import { DEFAULT_KNIT_MESSAGES } from "@webbel/knit-ui-shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider } from "../context/KnitProvider";
-import { DEFAULT_KNIT_MESSAGES } from "../messages";
 import { KnitReportModal } from "./KnitReportModal";
 
 afterEach(cleanup);

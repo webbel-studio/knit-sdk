@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveKnitErrorMessage } from "@webbel/knit-ui-shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useKnitClient,
@@ -8,7 +9,6 @@ import {
   useKnitSession,
   useKnitSite,
 } from "../context/KnitProvider";
-import { resolveKnitErrorMessage } from "../utils/errors";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -24,31 +24,81 @@ function arrayBufferToBase64Url(buffer: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function pushRegStorageKey(siteId: string | undefined, userId: string | null): string | null {
-  if (!siteId || !userId || typeof window === "undefined") return null;
-  return `knit_push_reg:${siteId}:${userId}:${window.location.origin}`;
+/**
+ * Which account this browser is registered for. A browser has one push endpoint per origin and the
+ * server moves it to whoever registered last, so there is one record per origin, not one per user.
+ */
+function pushRegStorageKey(): string | null {
+  if (typeof window === "undefined") return null;
+  return `knit_push_reg:${window.location.origin}`;
 }
 
-function readRecordedEndpoint(siteId: string | undefined, userId: string | null): string | null {
-  const key = pushRegStorageKey(siteId, userId);
-  if (!key) return null;
+function registrationRecord(siteId: string, userId: string, endpoint: string): string {
+  return JSON.stringify([siteId, userId, endpoint]);
+}
+
+function isRecordedRegistration(
+  siteId: string | undefined,
+  userId: string | null,
+  endpoint: string,
+): boolean {
+  const key = pushRegStorageKey();
+  if (!key || !siteId || !userId) return false;
   try {
-    return window.localStorage.getItem(key);
+    return window.localStorage.getItem(key) === registrationRecord(siteId, userId, endpoint);
   } catch {
-    return null;
+    return false;
   }
 }
 
-function writeRecordedEndpoint(
+/** How many records of the earlier format on this origin, of any site and user, name the endpoint */
+function countLegacyRegistrations(endpoint: string): number {
+  const prefix = "knit_push_reg:";
+  const suffix = `:${window.location.origin}`;
+  let count = 0;
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const key = window.localStorage.key(i);
+    if (!key?.startsWith(prefix) || !key.endsWith(suffix)) continue;
+    // `{siteId}:{userId}` (empty for the key of the current format)
+    if (key.slice(prefix.length, -suffix.length).split(":").length !== 2) continue;
+    if (window.localStorage.getItem(key) === endpoint) count++;
+  }
+  return count;
+}
+
+/**
+ * Moves a record of the earlier format (key per site and user, value = endpoint) to the current one, when it
+ * names this browser's endpoint. A record in the current format is newer, so it is never replaced.
+ * When several records name the endpoint (a shared browser), which one the server holds is unknown, so none
+ * is moved and registering again settles it
+ */
+function migrateLegacyRegistration(
   siteId: string | undefined,
   userId: string | null,
-  endpoint: string | null,
-): void {
-  const key = pushRegStorageKey(siteId, userId);
+  endpoint: string,
+): boolean {
+  const key = pushRegStorageKey();
+  if (!key || !siteId || !userId) return false;
+  const legacyKey = `knit_push_reg:${siteId}:${userId}:${window.location.origin}`;
+  try {
+    if (window.localStorage.getItem(key) !== null) return false;
+    if (window.localStorage.getItem(legacyKey) !== endpoint) return false;
+    if (countLegacyRegistrations(endpoint) !== 1) return false;
+    window.localStorage.setItem(key, registrationRecord(siteId, userId, endpoint));
+    window.localStorage.removeItem(legacyKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `null` forgets the registration */
+function writeRegistrationRecord(record: string | null): void {
+  const key = pushRegStorageKey();
   if (!key) return;
   try {
-    if (endpoint) {
-      window.localStorage.setItem(key, endpoint);
+    if (record) {
+      window.localStorage.setItem(key, record);
     } else {
       window.localStorage.removeItem(key);
     }
@@ -99,6 +149,13 @@ async function waitForActiveWorker(registration: ServiceWorkerRegistration): Pro
   });
 }
 
+/** Registration is per device, so every hook instance has to see a change made by another one. */
+const registrationListeners = new Set<() => void>();
+
+function notifyRegistrationChanged() {
+  for (const listener of registrationListeners) listener();
+}
+
 export interface UseKnitPushSubscriptionOptions {
   /** Path to the Service Worker file placed on the host site (falls back to KnitProvider's `serviceWorkerPath`) */
   serviceWorkerPath?: string;
@@ -107,10 +164,14 @@ export interface UseKnitPushSubscriptionOptions {
 export interface UseKnitPushSubscriptionResult {
   isSupported: boolean;
   isAvailable: boolean;
+  /** Whether this browser is registered to receive Web Push for the signed-in user */
   isSubscribed: boolean;
+  /** Whether `isSubscribed` has been determined (it is `false` while still checking) */
+  isChecked: boolean;
   isWorking: boolean;
   permission: NotificationPermission | "unsupported";
   error: string | null;
+  clearError: () => void;
   subscribe: () => Promise<boolean>;
   unsubscribe: () => Promise<boolean>;
 }
@@ -141,6 +202,9 @@ export function useKnitPushSubscription(
     Boolean(vapidPublicKey);
 
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const statusKey = `${site?.id ?? ""}:${userId ?? ""}:${serviceWorkerPath ?? ""}`;
+  const [checkedKey, setCheckedKey] = useState<string | null>(null);
+  const [registrationVersion, setRegistrationVersion] = useState(0);
   const [isWorking, setIsWorking] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
     isSupported ? Notification.permission : "unsupported",
@@ -148,8 +212,18 @@ export function useKnitPushSubscription(
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const listener = () => setRegistrationVersion((v) => v + 1);
+    registrationListeners.add(listener);
+    return () => {
+      registrationListeners.delete(listener);
+    };
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: registrationVersion re-runs the check
+  useEffect(() => {
     if (!isSupported || !isAuthenticated || !serviceWorkerPath) {
       setIsSubscribed(false);
+      setCheckedKey(statusKey);
       return;
     }
     let cancelled = false;
@@ -157,20 +231,37 @@ export function useKnitPushSubscription(
       .then((reg) => reg?.pushManager.getSubscription() ?? null)
       .then((sub) => {
         if (cancelled) return;
+        setCheckedKey(statusKey);
         if (!sub) {
           setIsSubscribed(false);
           return;
         }
-        const recorded = readRecordedEndpoint(site?.id, userId);
-        setIsSubscribed(recorded === sub.endpoint);
+        // Without the permission nothing is shown, whatever was registered before
+        setIsSubscribed(
+          Notification.permission === "granted" &&
+            (isRecordedRegistration(site?.id, userId, sub.endpoint) ||
+              migrateLegacyRegistration(site?.id, userId, sub.endpoint)),
+        );
       })
       .catch(() => {
-        if (!cancelled) setIsSubscribed(false);
+        if (cancelled) return;
+        setCheckedKey(statusKey);
+        setIsSubscribed(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, isSupported, serviceWorkerPath, site?.id, userId]);
+  }, [
+    isAuthenticated,
+    isSupported,
+    serviceWorkerPath,
+    site?.id,
+    userId,
+    statusKey,
+    registrationVersion,
+  ]);
+
+  const clearError = useCallback(() => setError(null), []);
 
   const subscribe = useCallback(async (): Promise<boolean> => {
     if (!isAvailable || !vapidPublicKey || !isAuthenticated || !serviceWorkerPath) return false;
@@ -209,8 +300,11 @@ export function useKnitPushSubscription(
         },
         origin: window.location.origin,
       });
-      writeRecordedEndpoint(site?.id, userId, sub.endpoint);
+      if (site?.id && userId) {
+        writeRegistrationRecord(registrationRecord(site.id, userId, sub.endpoint));
+      }
       setIsSubscribed(true);
+      notifyRegistrationChanged();
       return true;
     } catch (err) {
       setError(
@@ -235,8 +329,9 @@ export function useKnitPushSubscription(
         await client.deletePushSubscription(sub.endpoint);
         await sub.unsubscribe();
       }
-      writeRecordedEndpoint(site?.id, userId, null);
+      writeRegistrationRecord(null);
       setIsSubscribed(false);
+      notifyRegistrationChanged();
       return true;
     } catch (err) {
       setError(
@@ -248,15 +343,17 @@ export function useKnitPushSubscription(
     } finally {
       setIsWorking(false);
     }
-  }, [client, isAuthenticated, isSupported, serviceWorkerPath, site?.id, userId]);
+  }, [client, isAuthenticated, isSupported, serviceWorkerPath]);
 
   return {
     isSupported,
     isAvailable,
     isSubscribed,
+    isChecked: checkedKey === statusKey,
     isWorking,
     permission,
     error,
+    clearError,
     subscribe,
     unsubscribe,
   };

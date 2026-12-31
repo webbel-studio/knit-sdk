@@ -119,6 +119,28 @@ export function shellQuote(value: string): string {
   return /^[\w.:@/=,+-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
 }
 
+/**
+ * `argv` quoted for a shell. `valueFlag` is dropped with its value (the next token, unless it is
+ * another flag: the value may be missing), `switchFlag` (a boolean flag) alone
+ */
+export function commandLineWithout(
+  argv: readonly string[],
+  valueFlag?: string,
+  switchFlag?: string,
+): string {
+  const is = (arg: string, flag: string | undefined) =>
+    flag !== undefined && (arg === flag || arg.startsWith(`${flag}=`));
+  return argv
+    .filter(
+      (arg, i) =>
+        !is(arg, valueFlag) &&
+        !is(arg, switchFlag) &&
+        !(valueFlag !== undefined && argv[i - 1] === valueFlag && !arg.startsWith("-")),
+    )
+    .map(shellQuote)
+    .join(" ");
+}
+
 export interface SiteSummary {
   id: string;
   name: string;
@@ -150,9 +172,9 @@ export class Context {
     this.argv = argv;
   }
 
-  /** This command line, quoted for a shell */
-  argvForNext(): string {
-    return this.argv.map(shellQuote).join(" ");
+  /** The command line as typed, quoted for a shell, for `next` commands (see `commandLineWithout`) */
+  argvForNext(without?: string, withoutSwitch?: string): string {
+    return commandLineWithout(this.argv, without, withoutSwitch);
   }
 
   api(): Promise<Api> {

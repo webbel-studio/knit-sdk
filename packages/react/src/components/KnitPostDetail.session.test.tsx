@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 // @vitest-environment happy-dom
 import { type KnitActivePost, KnitClient } from "@webbel/knit-core";
+import { spaceTypes } from "@webbel/knit-ui-shared/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnitProvider, useKnitAuth } from "../context/KnitProvider";
 import { openPostMenu } from "../testing/openPostMenu";
-import { spaceTypes } from "../testing/postTypes";
 import { KnitPostDetail } from "./KnitPostDetail";
 
 afterEach(cleanup);
@@ -79,7 +79,7 @@ function setup(initialPost: KnitActivePost = POST) {
       });
     }
     // Refetching also returns the same shape (headline-only)
-    if (path === "/v1/posts/p") return json({ post: initialPost });
+    if (path === "/v1/posts/pst_1") return json({ post: initialPost });
     if (path === "/auth/logout") {
       signedIn = false;
       return json({ ok: true });

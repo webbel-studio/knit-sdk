@@ -1,11 +1,11 @@
 export * from "@webbel/knit-core";
-export type { KnitEditorMessages, KnitEditorMessagesOverride } from "@webbel/knit-editor";
+export type { KnitEditorMessages, KnitEditorMessagesOverride } from "@webbel/knit-editor/core";
 export {
   resolveEditorTools,
   type KnitEditorTool,
   type KnitEditorToolName,
   type KnitEditorVariant,
-} from "@webbel/knit-editor";
+} from "@webbel/knit-editor/core";
 export {
   KnitMarkdown,
   type KnitMarkdownComponents,
@@ -30,9 +30,13 @@ export {
   useKnitSpaces,
   useKnitState,
 } from "./context/KnitProvider";
+export * from "./hooks";
 export {
+  cn,
   DEFAULT_KNIT_LOCALE,
   DEFAULT_KNIT_MESSAGES,
+  formatDate,
+  getInitials,
   type KnitMessages,
   type KnitMessagesDeepPartial,
   type KnitMessagesInput,
@@ -40,7 +44,6 @@ export {
   type KnitMessagesOverride,
   mergeKnitMessages,
   resolveKnitMessages,
-} from "./messages";
-export * from "./hooks";
-export { cn } from "./utils/cn";
-export { formatDate, getInitials, resolvePostHref } from "./utils/format";
+  extractMarkdownExcerpt,
+  resolvePostHref,
+} from "@webbel/knit-ui-shared";

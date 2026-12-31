@@ -9,7 +9,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 
-const PACKAGES = ["core", "editor", "react", "cli"];
+const PACKAGES = ["core", "editor", "ui-shared", "react", "solid", "cli"];
 const flags = new Set(process.argv.slice(2));
 const dryRun = flags.has("--dry-run");
 

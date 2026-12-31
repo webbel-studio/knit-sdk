@@ -1,6 +1,7 @@
 "use client";
 
 import type { KnitSubscription } from "@webbel/knit-core";
+import { cn } from "@webbel/knit-ui-shared";
 import { useState } from "react";
 import {
   useKnitMessages,
@@ -11,7 +12,6 @@ import {
 import { useKnitPlanFeatures } from "../hooks/useKnitPlanFeatures";
 import { useKnitPushSubscription } from "../hooks/useKnitPushSubscription";
 import { useKnitSubscriptions } from "../hooks/useKnitSubscriptions";
-import { cn } from "../utils/cn";
 
 export interface SubscriptionListProps {
   className?: string;

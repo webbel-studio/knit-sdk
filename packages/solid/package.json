@@ -1,0 +1,107 @@
+{
+  "name": "@webbel/knit-solid",
+  "version": "0.2.0",
+  "description": "SolidJS and SolidStart SDK, headless primitives, and default UI for Knit.",
+  "license": "MIT",
+  "homepage": "https://knit.webbel.net/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webbel-studio/knit-sdk.git",
+    "directory": "packages/solid"
+  },
+  "bugs": {
+    "url": "https://github.com/webbel-studio/knit-sdk/issues"
+  },
+  "keywords": ["knit", "solid", "solidjs", "solidstart", "comments", "cms", "headless", "sdk"],
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": ["*.css"],
+  "main": "./dist/esm/browser/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "solid": "./dist/source/index.js",
+      "worker": "./dist/esm/server/index.js",
+      "deno": "./dist/esm/server/index.js",
+      "browser": "./dist/esm/browser/index.js",
+      "node": "./dist/esm/server/index.js",
+      "default": "./dist/esm/browser/index.js"
+    },
+    "./primitives": {
+      "types": "./dist/types/primitives/index.d.ts",
+      "solid": "./dist/source/primitives/index.js",
+      "worker": "./dist/esm/server/primitives/index.js",
+      "deno": "./dist/esm/server/primitives/index.js",
+      "browser": "./dist/esm/browser/primitives/index.js",
+      "node": "./dist/esm/server/primitives/index.js",
+      "default": "./dist/esm/browser/primitives/index.js"
+    },
+    "./ui": {
+      "types": "./dist/types/ui/index.d.ts",
+      "solid": "./dist/source/ui/index.js",
+      "worker": "./dist/esm/server/ui/index.js",
+      "deno": "./dist/esm/server/ui/index.js",
+      "browser": "./dist/esm/browser/ui/index.js",
+      "node": "./dist/esm/server/ui/index.js",
+      "default": "./dist/esm/browser/ui/index.js"
+    },
+    "./server": {
+      "types": "./dist/types/server/index.d.ts",
+      "default": "./dist/esm/server-only/server/index.js"
+    },
+    "./locales/hu": {
+      "types": "./dist/types/locales/hu.d.ts",
+      "solid": "./dist/source/locales/hu.js",
+      "worker": "./dist/esm/server/locales/hu.js",
+      "deno": "./dist/esm/server/locales/hu.js",
+      "browser": "./dist/esm/browser/locales/hu.js",
+      "node": "./dist/esm/server/locales/hu.js",
+      "default": "./dist/esm/browser/locales/hu.js"
+    },
+    "./locales/ja": {
+      "types": "./dist/types/locales/ja.d.ts",
+      "solid": "./dist/source/locales/ja.js",
+      "worker": "./dist/esm/server/locales/ja.js",
+      "deno": "./dist/esm/server/locales/ja.js",
+      "browser": "./dist/esm/browser/locales/ja.js",
+      "node": "./dist/esm/server/locales/ja.js",
+      "default": "./dist/esm/browser/locales/ja.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./knit-sw.js": "./dist/knit-sw.js"
+  },
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
+  },
+  "dependencies": {
+    "@types/hast": "^3.0.4",
+    "@webbel/knit-core": "^0.2.0",
+    "@webbel/knit-editor": "^0.2.0",
+    "@webbel/knit-ui-shared": "^0.2.0",
+    "property-information": "^7.0.0"
+  },
+  "peerDependencies": {
+    "solid-js": "^1.9.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7",
+    "@babel/preset-typescript": "^7",
+    "@solidjs/testing-library": "^0.8.10",
+    "@vitest/browser-playwright": "^4.1.12",
+    "babel-preset-solid": "^1.9.19",
+    "happy-dom": "^21.0.4",
+    "solid-js": "^1.9.21",
+    "vite": "^7.3.8",
+    "vite-plugin-solid": "^2.11.17"
+  }
+}

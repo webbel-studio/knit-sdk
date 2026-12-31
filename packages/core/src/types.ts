@@ -607,7 +607,7 @@ export type KnitUpdatePostFields<K extends string = KnitPostTypeKey> = K extends
 export interface KnitUpdatePostInput<K extends string = KnitPostTypeKey> {
   /**
    * User-defined field values. Only sent keys are overwritten, unsent keys keep their current values.
-   * `null` clears a value (required fields cannot be cleared). The post type cannot change.
+   * `null` clears a value (required fields cannot be cleared). Updating a post does not change its type (a root post's type follows its space's post type).
    * Passing a type, as in `updatePost<"typeKey">(...)`, types it by that type's fields
    */
   fields?: KnitUpdatePostFields<K>;
@@ -682,11 +682,6 @@ export interface KnitListCollectionsParams {
 
 export interface KnitGetPostParams<S extends KnitSpaceKey = KnitSpaceKey> {
   space: S;
-  /**
-   * `"id"`: look the post up by its ID even when its type uses slugs (for tools that hold IDs).
-   * Omitted: by slug, or by ID for types without slugs (the post's canonical reference)
-   */
-  by?: "id";
 }
 
 /** How a default field is handled: required, optional or unused */

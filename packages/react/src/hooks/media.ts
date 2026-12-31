@@ -6,7 +6,7 @@ import {
   type KnitPostImageTarget,
   KnitRequestError,
 } from "@webbel/knit-core";
-import { DEFAULT_KNIT_MESSAGES, type KnitMessages } from "../messages";
+import { DEFAULT_KNIT_MESSAGES, type KnitMessages } from "@webbel/knit-ui-shared";
 
 export function validateMediaFile(
   file: File,
